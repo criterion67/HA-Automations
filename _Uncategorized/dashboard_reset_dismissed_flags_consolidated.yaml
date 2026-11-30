@@ -1,23 +1,21 @@
 - id: '1787271796385'
   alias: Dashboard - Reset Dismissed Flags (Consolidated)
   description: 'Clears the manual dismiss flags behind the conditional dashboard cards,
-    so each alert card can appear again the next time its condition returns. Replaces
-    six separate automations, one per flag.
+    so each alert card can appear again the next time its condition returns. Originally
+    replaced six separate automations, one per flag; five flags remain.
 
 
     Each trigger has a unique id and its own choose branch, so no branch can be shadowed
     by the first-match behavior of choose.
 
 
-    Mode is parallel with max 10. All six originals were mode single, but they were
+    Mode is parallel with max 10. All the originals were mode single, but they were
     independent automations, so one firing never blocked another. Parallel preserves
     that independence. Every branch is a single instant input_boolean.turn_off with
     no delay or wait, so concurrent runs cannot race.
 
 
     Mappings, all carried over unchanged:
-
-    - lawn_mower.david_mowie leaving state error clears input_boolean.mower_stuck_dismissed
 
     - binary_sensor.rear_yard_gate to off clears input_boolean.gate_open_dismissed
 
@@ -43,14 +41,10 @@
     is used here.
 
 
-    Note on the mower trigger: it fires on leaving error with no to state specified,
-    which is how the original behaved, so it also fires on a transition from error
-    to unavailable.'
+    Removed 2026-11-29: the David Mowie (Ecovacs) mower branch, which cleared input_boolean.mower_stuck_dismissed
+    when lawn_mower.david_mowie left error. That mower was replaced by Jason MoMower
+    and its integration, alert cards and dismiss flag were removed.'
   triggers:
-  - entity_id: lawn_mower.david_mowie
-    from: error
-    id: mower
-    trigger: state
   - entity_id: binary_sensor.rear_yard_gate
     id: gate
     to: 'off'
@@ -72,14 +66,6 @@
     trigger: state
   actions:
   - choose:
-    - alias: Mower left error state
-      conditions:
-      - condition: trigger
-        id: mower
-      sequence:
-      - action: input_boolean.turn_off
-        target:
-          entity_id: input_boolean.mower_stuck_dismissed
     - alias: Rear yard gate closed
       conditions:
       - condition: trigger

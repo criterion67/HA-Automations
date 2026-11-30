@@ -2973,134 +2973,6 @@
             entity_id: media_player.living_room_tv
           data: {}
   mode: single
-- id: '1755733082034'
-  alias: 'Ecovacs Mower: Battery Charge Alert'
-  description: 'Notify when mower recharges to 80%+ after being used (battery < 50%)
-    and when battery drops to 17%. This automation triggers notifications and audio
-    alerts  to inform you of both low battery (17%) and successful charging (80%)
-    events.
-
-
-    NOTIFY WRAPPER 2026-09-22: every direct notify.mobile_app_* call was replaced
-    by script.notify_alert (or script.notify_clear for clear_notification) with the
-    same message, title, tag, channel, importance, priority, ttl, actions, sticky,
-    persistent, color, image, url and icon values, and target set to watch or bill
-    where the call went to those devices. Delivery behavior is unchanged; channel
-    and importance policy now lives in the shared scripts.'
-  triggers:
-  - entity_id: sensor.david_mowie_battery
-    below: 50
-    id: battery_low
-    trigger: numeric_state
-  - entity_id:
-    - sensor.david_mowie_battery
-    above: 83
-    id: battery_high
-    trigger: numeric_state
-  - entity_id:
-    - sensor.david_mowie_battery
-    below: 17
-    id: battery_recharge
-    trigger: numeric_state
-  conditions: []
-  actions:
-  - choose:
-    - conditions:
-      - condition: trigger
-        id: battery_low
-      sequence:
-      - target:
-          entity_id: input_boolean.mower_80_notified
-        action: input_boolean.turn_off
-        data: {}
-      - target:
-          entity_id:
-          - input_boolean.mower_battery_recharge_notified
-        action: input_boolean.turn_off
-        data: {}
-    - conditions:
-      - condition: trigger
-        id: battery_high
-      - condition: state
-        entity_id: lawn_mower.david_mowie
-        state: docked
-      - condition: state
-        entity_id: input_boolean.mower_80_notified
-        state: 'off'
-      - condition: time
-        after: 07:00:00
-        before: '19:00:00'
-      sequence:
-      - data:
-          message: David Mowie has recharged to 83% and will now finish mowing. {{
-            now().strftime('%I:%M %p on %b %-d') }}
-          title: Ecovacs Battery Level
-        action: script.notify_alert
-      - target:
-          entity_id:
-          - media_player.bedroom_group
-        data:
-          media:
-            media_content_id: media-source://tts/tts.home_assistant_cloud?message=David+Mowie+has+recharged+to+80%25+and+will+now+finish+mowing.&language=en-US&voice=JennyNeural
-            media_content_type: audio/mp3
-            metadata: {}
-        action: media_player.play_media
-      - target:
-          entity_id: input_boolean.mower_80_notified
-        action: input_boolean.turn_on
-        data: {}
-    - conditions:
-      - condition: trigger
-        id:
-        - battery_recharge
-      - condition: state
-        entity_id: input_boolean.mower_battery_recharge_notified
-        state: 'off'
-      - condition: time
-        after: 07:00:00
-        before: '19:00:00'
-      sequence:
-      - data:
-          message: David Mowie's battery has discharged to 17% and will now return
-            to the dock to charge. {{ now().strftime('%I:%M %p on %b %-d') }}
-          title: Ecovacs Low Battery Alert
-        action: script.notify_alert
-      - action: script.notify_alert
-        data:
-          message: David Mowie's battery has discharged to 17% and will now return
-            to the dock to charge. {{ now().strftime('%I:%M %p on %b %-d') }}
-          title: Mower Battery Recharge Alert
-          target: watch
-      - target:
-          entity_id:
-          - media_player.bedroom_group
-        data:
-          media:
-            media_content_id: media-source://media_source/local/Best Chime Tone.mp3
-            media_content_type: audio/mpeg
-            metadata:
-              title: Best Chime Tone.mp3
-        action: media_player.play_media
-      - delay:
-          hours: 0
-          minutes: 0
-          seconds: 2
-          milliseconds: 0
-      - target:
-          entity_id:
-          - media_player.bedroom_group
-        data:
-          media:
-            media_content_id: media-source://tts/tts.home_assistant_cloud?message=David+Mowie%27s+battery+has+discharged+to+17%25+and+will+now+return+to+the+dock+to+charge.&language=en-US&voice=JennyNeural
-            media_content_type: audio/mp3
-            metadata: {}
-        action: media_player.play_media
-      - target:
-          entity_id:
-          - input_boolean.mower_battery_recharge_notified
-        action: input_boolean.turn_on
-        data: {}
-  mode: single
 - id: '1757264925777'
   alias: NFC - Toggle Garage Door from Tesla
   description: 'NFC tag in the Tesla (tag a2768650, replaced the destroyed truck tag
@@ -6517,51 +6389,6 @@
         tag: github_backup_failure
         title: GitHub Backup Failed
         ttl: 0
-  mode: single
-- id: '1771535020419'
-  alias: 'David Mowie: Stuck or Error Alert'
-  description: 'Notify phone and announce via Cloud TTS when mower goes from mowing
-    to error, 15 minute cooldown.
-
-
-    NOTIFY WRAPPER 2026-09-22: every notify.mobile_app_pixel_9 call was replaced by
-    script.notify_alert (or script.notify_clear for clear_notification) with the same
-    message, title, tag, channel, importance, priority, ttl, actions, sticky, persistent
-    and icon values. Delivery behavior is unchanged; channel and importance policy
-    now lives in the shared script.'
-  triggers:
-  - entity_id: lawn_mower.david_mowie
-    from: mowing
-    to: error
-    trigger: state
-  conditions:
-  - condition: template
-    value_template: '{% set last = state_attr(''automation.david_mowie_stuck_or_error_alert'',
-      ''last_triggered'') %} {% set last_ts = as_timestamp(last) if last else 0 %}
-      {{ (as_timestamp(now()) - last_ts) > 900 }}
-
-      '
-    note: Template is intentional. A 15 minute self cooldown reads this automation
-      own last_triggered, which has no native condition equivalent. Do not convert.
-  actions:
-  - action: script.notify_alert
-    data:
-      message: David Mowie has gotten stuck and needs assistance.
-      title: "\U0001F6A8 David Mowie is Stuck!"
-      tag: david_mowie_stuck
-      channel: alarm_stream
-      priority: high
-      ttl: 0
-      icon: mdi:robot-mower
-  - action: media_player.play_media
-    target:
-      entity_id: media_player.bedroom_group
-    data:
-      metadata: {}
-      media:
-        media_content_id: media-source://tts/tts.home_assistant_cloud?message=David+Mowie+has+gotten+stuck+and+needs+assistance.&language=en-US&voice=JennyNeural
-        media_content_type: provider
-        metadata: {}
   mode: single
 - id: '1771619044590'
   alias: 'Front Door Deadbolt: Aqara Button (B1)'
@@ -12789,23 +12616,21 @@
 - id: '1787271796385'
   alias: Dashboard - Reset Dismissed Flags (Consolidated)
   description: 'Clears the manual dismiss flags behind the conditional dashboard cards,
-    so each alert card can appear again the next time its condition returns. Replaces
-    six separate automations, one per flag.
+    so each alert card can appear again the next time its condition returns. Originally
+    replaced six separate automations, one per flag; five flags remain.
 
 
     Each trigger has a unique id and its own choose branch, so no branch can be shadowed
     by the first-match behavior of choose.
 
 
-    Mode is parallel with max 10. All six originals were mode single, but they were
+    Mode is parallel with max 10. All the originals were mode single, but they were
     independent automations, so one firing never blocked another. Parallel preserves
     that independence. Every branch is a single instant input_boolean.turn_off with
     no delay or wait, so concurrent runs cannot race.
 
 
     Mappings, all carried over unchanged:
-
-    - lawn_mower.david_mowie leaving state error clears input_boolean.mower_stuck_dismissed
 
     - binary_sensor.rear_yard_gate to off clears input_boolean.gate_open_dismissed
 
@@ -12831,14 +12656,10 @@
     is used here.
 
 
-    Note on the mower trigger: it fires on leaving error with no to state specified,
-    which is how the original behaved, so it also fires on a transition from error
-    to unavailable.'
+    Removed 2026-11-29: the David Mowie (Ecovacs) mower branch, which cleared input_boolean.mower_stuck_dismissed
+    when lawn_mower.david_mowie left error. That mower was replaced by Jason MoMower
+    and its integration, alert cards and dismiss flag were removed.'
   triggers:
-  - entity_id: lawn_mower.david_mowie
-    from: error
-    id: mower
-    trigger: state
   - entity_id: binary_sensor.rear_yard_gate
     id: gate
     to: 'off'
@@ -12860,14 +12681,6 @@
     trigger: state
   actions:
   - choose:
-    - alias: Mower left error state
-      conditions:
-      - condition: trigger
-        id: mower
-      sequence:
-      - action: input_boolean.turn_off
-        target:
-          entity_id: input_boolean.mower_stuck_dismissed
     - alias: Rear yard gate closed
       conditions:
       - condition: trigger
