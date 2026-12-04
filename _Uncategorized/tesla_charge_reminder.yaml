@@ -1,0 +1,167 @@
+- id: '1796349438655'
+  alias: Tesla Charge Reminder
+  description: 'Reminds Scott on his Pixel 9 (the phone relays it to the Galaxy Watch7
+    with working buttons) to plug in Space Ghost (Model Y) when the battery is below
+    input_number.tesla_charge_reminder_threshold (default 55%), the car has been home
+    at least 1 hour (binary_sensor.model_y_located_at_home, chosen over the device
+    tracker because the tracker flaps into the Neighborhood zone), and the charge
+    cable is not connected. Fires at 8:00 PM, and for late arrivals 1 hour after the
+    car gets home, between 8:00 PM and 11:00 PM. The message shows battery percent
+    and estimated miles (ideal range sensor). Actionable: Snooze starts timer.tesla_charge_reminder_snooze
+    (30 minutes, restored across restarts); when it finishes the conditions are re-checked
+    and the reminder re-sent only if still needed. Dismiss, or plugging in, cancels
+    the snooze and clears the notification. Created 2026-12-03; threshold helper,
+    restart-safe snooze timer, late arrival trigger, range in message and watch delivery
+    added 2026-12-03. 2026-12-03: direct watch delivery removed; notifications sent
+    straight to the Wear OS app cannot show action buttons, so the relayed phone copy
+    is used instead.'
+  triggers:
+  - at: '20:00:00'
+    id: check
+    trigger: time
+  - entity_id: binary_sensor.model_y_located_at_home
+    for:
+      hours: 1
+    id: late_arrival
+    to: 'on'
+    trigger: state
+  - event_data:
+      action: TESLA_CHARGE_SNOOZE
+    event_type: mobile_app_notification_action
+    id: snooze
+    trigger: event
+  - id: snooze_done
+    target:
+      entity_id: timer.tesla_charge_reminder_snooze
+    trigger: timer.finished
+  - event_data:
+      action: TESLA_CHARGE_DISMISS
+    event_type: mobile_app_notification_action
+    id: dismiss
+    trigger: event
+  - entity_id: binary_sensor.model_y_charge_cable
+    id: plugged_in
+    to: 'on'
+    trigger: state
+  actions:
+  - choose:
+    - alias: '8 PM check or late arrival: below threshold, home 1 hour, not plugged
+        in'
+      conditions:
+      - condition: or
+        conditions:
+        - condition: trigger
+          id: check
+        - condition: and
+          conditions:
+          - condition: trigger
+            id: late_arrival
+          - after: '20:00:00'
+            before: '23:00:00'
+            condition: time
+      - below: input_number.tesla_charge_reminder_threshold
+        condition: numeric_state
+        entity_id: sensor.model_y_battery_level
+      - condition: state
+        entity_id: binary_sensor.model_y_located_at_home
+        for:
+          hours: 1
+        state: 'on'
+      - condition: state
+        entity_id: binary_sensor.model_y_charge_cable
+        state: 'off'
+      sequence:
+      - action: timer.cancel
+        target:
+          entity_id: timer.tesla_charge_reminder_snooze
+      - alias: Send to Pixel and watch
+        repeat:
+          for_each: '{{ devices }}'
+          sequence:
+          - action: script.notify_alert
+            data:
+              actions:
+              - action: TESLA_CHARGE_SNOOZE
+                title: Snooze 30 min
+              - action: TESLA_CHARGE_DISMISS
+                title: Dismiss
+              icon: mdi:car-electric
+              message: Battery is at {{ states('sensor.model_y_battery_level') | float(0)
+                | round(0) | int }}% (about {{ states('sensor.model_y_ideal_battery_range')
+                | float(0) | round(0) | int }} miles). Plug in the Model Y tonight.
+              priority: high
+              tag: '{{ notify_tag }}'
+              target: '{{ repeat.item }}'
+              title: Charge Space Ghost
+              ttl: 0
+    - alias: 'Snooze tapped: clear and start the 30 minute timer'
+      conditions:
+      - condition: trigger
+        id: snooze
+      sequence:
+      - repeat:
+          for_each: '{{ devices }}'
+          sequence:
+          - action: script.notify_clear
+            data:
+              tag: '{{ notify_tag }}'
+              target: '{{ repeat.item }}'
+      - action: timer.start
+        target:
+          entity_id: timer.tesla_charge_reminder_snooze
+    - alias: 'Snooze finished: re-send only if still needed'
+      conditions:
+      - condition: trigger
+        id: snooze_done
+      - below: input_number.tesla_charge_reminder_threshold
+        condition: numeric_state
+        entity_id: sensor.model_y_battery_level
+      - condition: state
+        entity_id: binary_sensor.model_y_located_at_home
+        state: 'on'
+      - condition: state
+        entity_id: binary_sensor.model_y_charge_cable
+        state: 'off'
+      sequence:
+      - repeat:
+          for_each: '{{ devices }}'
+          sequence:
+          - action: script.notify_alert
+            data:
+              actions:
+              - action: TESLA_CHARGE_SNOOZE
+                title: Snooze 30 min
+              - action: TESLA_CHARGE_DISMISS
+                title: Dismiss
+              icon: mdi:car-electric
+              message: 'Reminder: battery is at {{ states(''sensor.model_y_battery_level'')
+                | float(0) | round(0) | int }}% (about {{ states(''sensor.model_y_ideal_battery_range'')
+                | float(0) | round(0) | int }} miles). Plug in the Model Y tonight.'
+              priority: high
+              tag: '{{ notify_tag }}'
+              target: '{{ repeat.item }}'
+              title: Charge Space Ghost
+              ttl: 0
+    - alias: 'Dismiss or plugged in: cancel snooze and clear'
+      conditions:
+      - condition: trigger
+        id:
+        - dismiss
+        - plugged_in
+      sequence:
+      - action: timer.cancel
+        target:
+          entity_id: timer.tesla_charge_reminder_snooze
+      - repeat:
+          for_each: '{{ devices }}'
+          sequence:
+          - action: script.notify_clear
+            data:
+              tag: '{{ notify_tag }}'
+              target: '{{ repeat.item }}'
+  max: 10
+  mode: parallel
+  variables:
+    devices:
+    - pixel
+    notify_tag: tesla_charge_reminder

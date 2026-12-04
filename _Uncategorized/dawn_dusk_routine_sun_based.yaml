@@ -1,10 +1,11 @@
 - id: '1788369664861'
   alias: Dawn Dusk Routine (Sun Based)
   description: Sun-based dawn/dusk routine. Temporary replacement for the illuminance-based
-    v5 while the WS90 lux sensor is unreliable. Dawn opens the bedroom curtains and
-    activates the dawn scene at sunrise. Dusk closes the curtains and activates the
-    dusk scene at sunset. Re-enable v5 and disable this automation once the weather
-    station is fixed.
+    v5 while the WS90 lux sensor is unreliable. At dawn (sun.dawn) it opens the bedroom
+    curtains and activates the Dawn Group scene. At dusk (sun.dusk) it closes the
+    curtains and activates the Dusk Group scene, then reapplies the scene after 10
+    seconds. Re-enable v5 and disable this automation once the weather station is
+    fixed.
   triggers:
   - id: Dawn
     trigger: sun.dawn

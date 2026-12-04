@@ -1,6 +1,6 @@
 # System
 
-10 automation(s) in this category.
+9 automation(s) in this category.
 
 | Automation | Description |
 |---|---|
@@ -23,4 +23,3 @@ NOTIFY WRAPPER 2026-09-22: every direct notify.mobile_app_* call was replaced by
 | System - Deprecation Warning Alert | Notifies when a deprecation warning appears in the HA logs.
 
 NOTIFY WRAPPER 2026-09-22: every direct notify.mobile_app_* call was replaced by script.notify_alert (or script.notify_clear for clear_notification) with the same message, title, tag, channel, importance, priority, ttl, actions, sticky, persistent, color, image, url and icon values, and target set to watch or bill where the call went to those devices. Delivery behavior is unchanged; channel and importance policy now lives in the shared scripts. |
-| Toggle Sun Visibility Dashboard Chip | Toggle dawn and dusk badges based on sun events |

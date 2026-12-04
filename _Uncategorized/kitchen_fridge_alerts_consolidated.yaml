@@ -50,7 +50,16 @@
     same message, title, tag, channel, importance, priority, ttl, actions, sticky,
     persistent, color, image, url and icon values, and target set to watch or bill
     where the call went to those devices. Delivery behavior is unchanged; channel
-    and importance policy now lives in the shared scripts.'
+    and importance policy now lives in the shared scripts.
+
+
+    FRIDGE WIFI WATCH 2026-12-03: the LG WiFi module was plugged back in because the
+    ice maker stopped working without it. The fridge is already blocked from the internet
+    by the UniFi rule Block Internet - Restricted Devices, but a firewall cannot stop
+    it from joining an outside open network. Trigger fridge_left_wifi fires when device_tracker.lg_smart_fridge2_open
+    (UniFi tracker, MAC 44:27:45:c7:f1:62) changes from home to not_home, so Scott
+    knows right away if the fridge leaves Krypton IoT. UniFi already waits its own
+    detection time before reporting not_home, so no extra delay is added.'
   triggers:
   - above: 45
     entity_id: sensor.temp_sensor_fridge
@@ -126,6 +135,11 @@
       minutes: 10
     id: no_power
     trigger: numeric_state
+  - trigger: state
+    entity_id: device_tracker.lg_smart_fridge2_open
+    from: home
+    to: not_home
+    id: fridge_left_wifi
   actions:
   - choose:
     - alias: Fridge above 45F for 20 min
@@ -264,6 +278,19 @@
             smart plug may have failed. Current: {{ states(''sensor.kitchen_fridge'')
             }}W'
           title: ⚡ Fridge No Power Detected
+          priority: high
+          ttl: 0
+    - alias: LG fridge WiFi module left Krypton IoT
+      conditions:
+      - condition: trigger
+        id: fridge_left_wifi
+      sequence:
+      - action: script.notify_alert
+        data:
+          title: 📡 Fridge Left Home WiFi
+          message: The LG fridge WiFi module (44:27:45:c7:f1:62) dropped off Krypton
+            IoT. If the fridge still has power, it may have joined another network
+            outside your firewall. Check the module.
           priority: high
           ttl: 0
   max: 10

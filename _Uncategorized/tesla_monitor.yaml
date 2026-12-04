@@ -1,0 +1,266 @@
+- id: '1796350534867'
+  alias: Tesla Monitor
+  description: 'Safety and charging watchdog for Space Ghost (Model Y), all pushes
+    to Scott''s Pixel 9 via script.notify_alert. (1) Unlocked or open at night: at
+    10 PM, and whenever the car is unlocked or a door, window, vent, frunk or trunk
+    stays open 10 minutes between 10 PM and 6 AM while home, sends a list of what
+    is open with a Lock and close button (locks and closes the vent windows). (2)
+    Rain: when sensor.peachtree_weather_hourly_rain rises above 0 while the car is
+    home with any window or vent open, closes the windows, notifies, and re-checks
+    after 2 minutes, warning if any window is still open. (3) Not charging: at 6:30
+    AM (late enough for an overnight scheduled charge to have started) and 15 minutes
+    after a charge session drops from charging to stopped or no power, alerts if the
+    car is plugged in, home, below its charge limit and not charging. (4) Wall Connector
+    handle above 140 F for 2 minutes: alerts (highest reading 11/18 to 12/3 with the
+    EVDANCE cord was 107 F). Created 2026-12-03.'
+  triggers:
+  - at: '22:00:00'
+    id: night_check
+    trigger: time
+  - entity_id: lock.model_y_lock
+    for:
+      minutes: 10
+    id: left_open
+    to: unlocked
+    trigger: state
+  - entity_id:
+    - binary_sensor.model_y_front_driver_door
+    - binary_sensor.model_y_front_passenger_door
+    - binary_sensor.model_y_rear_driver_door
+    - binary_sensor.model_y_rear_passenger_door
+    - binary_sensor.model_y_front_driver_window
+    - binary_sensor.model_y_front_passenger_window
+    - binary_sensor.model_y_rear_driver_window
+    - binary_sensor.model_y_rear_passenger_window
+    for:
+      minutes: 10
+    id: left_open
+    to: 'on'
+    trigger: state
+  - entity_id:
+    - cover.model_y_frunk
+    - cover.model_y_trunk
+    - cover.model_y_vent_windows
+    for:
+      minutes: 10
+    id: left_open
+    to: open
+    trigger: state
+  - event_data:
+      action: TESLA_LOCK_AND_CLOSE
+    event_type: mobile_app_notification_action
+    id: lock_action
+    trigger: event
+  - above: 0
+    entity_id: sensor.peachtree_weather_hourly_rain
+    id: rain
+    trigger: numeric_state
+  - at: 06:30:00
+    id: charge_check
+    trigger: time
+  - entity_id: sensor.model_y_charging
+    for:
+      minutes: 15
+    from: charging
+    id: charge_check
+    to:
+    - stopped
+    - no_power
+    trigger: state
+  - above: 140
+    entity_id: sensor.tesla_wall_connector_handle_temperature
+    for:
+      minutes: 2
+    id: handle_hot
+    trigger: numeric_state
+  actions:
+  - choose:
+    - alias: Unlocked or open at night while home
+      conditions:
+      - condition: trigger
+        id:
+        - night_check
+        - left_open
+      - after: '22:00:00'
+        before: 06:00:00
+        condition: time
+      - condition: state
+        entity_id: binary_sensor.model_y_located_at_home
+        state: 'on'
+      - condition: or
+        conditions:
+        - condition: state
+          entity_id: lock.model_y_lock
+          state: unlocked
+        - condition: state
+          entity_id:
+          - binary_sensor.model_y_front_driver_door
+          - binary_sensor.model_y_front_passenger_door
+          - binary_sensor.model_y_rear_driver_door
+          - binary_sensor.model_y_rear_passenger_door
+          - binary_sensor.model_y_front_driver_window
+          - binary_sensor.model_y_front_passenger_window
+          - binary_sensor.model_y_rear_driver_window
+          - binary_sensor.model_y_rear_passenger_window
+          state: 'on'
+          match: any
+        - condition: state
+          entity_id:
+          - cover.model_y_frunk
+          - cover.model_y_trunk
+          - cover.model_y_vent_windows
+          state: open
+          match: any
+      sequence:
+      - action: script.notify_alert
+        data:
+          actions:
+          - action: TESLA_LOCK_AND_CLOSE
+            title: Lock and close
+          icon: mdi:car-door-lock
+          message: '{{ open_items | join('', '') | capitalize }}.'
+          priority: high
+          tag: tesla_not_secure
+          title: Space Ghost is not secure
+          ttl: 0
+    - alias: Lock and close tapped
+      conditions:
+      - condition: trigger
+        id: lock_action
+      sequence:
+      - action: lock.lock
+        continue_on_error: true
+        target:
+          entity_id: lock.model_y_lock
+      - action: cover.close_cover
+        continue_on_error: true
+        target:
+          entity_id: cover.model_y_vent_windows
+      - action: script.notify_clear
+        data:
+          tag: tesla_not_secure
+    - alias: 'Rain with windows open while home: close and verify'
+      conditions:
+      - condition: trigger
+        id: rain
+      - condition: state
+        entity_id: binary_sensor.model_y_located_at_home
+        state: 'on'
+      - condition: or
+        conditions:
+        - condition: state
+          entity_id:
+          - binary_sensor.model_y_front_driver_window
+          - binary_sensor.model_y_front_passenger_window
+          - binary_sensor.model_y_rear_driver_window
+          - binary_sensor.model_y_rear_passenger_window
+          state: 'on'
+          match: any
+        - condition: state
+          entity_id: cover.model_y_vent_windows
+          state: open
+      sequence:
+      - action: cover.close_cover
+        continue_on_error: true
+        target:
+          entity_id: cover.model_y_vent_windows
+      - action: script.notify_alert
+        data:
+          icon: mdi:car-door
+          message: Rain started at the weather station while a window was open. Closing
+            the windows now.
+          priority: high
+          tag: tesla_rain_windows
+          title: 'Rain: closing Space Ghost windows'
+          ttl: 0
+      - delay:
+          minutes: 2
+      - alias: Warn if any window is still open
+        if:
+        - condition: or
+          conditions:
+          - condition: state
+            entity_id:
+            - binary_sensor.model_y_front_driver_window
+            - binary_sensor.model_y_front_passenger_window
+            - binary_sensor.model_y_rear_driver_window
+            - binary_sensor.model_y_rear_passenger_window
+            match: any
+            state: 'on'
+          - condition: state
+            entity_id: cover.model_y_vent_windows
+            state: open
+        then:
+        - action: script.notify_alert
+          data:
+            icon: mdi:car-door
+            message: Rain is falling and a window did not close. Close it from the
+              Tesla app.
+            priority: high
+            tag: tesla_rain_windows
+            title: Space Ghost window still open
+            ttl: 0
+    - alias: Plugged in, below limit, not charging
+      conditions:
+      - condition: trigger
+        id: charge_check
+      - condition: state
+        entity_id: binary_sensor.model_y_located_at_home
+        state: 'on'
+      - condition: state
+        entity_id: binary_sensor.model_y_charge_cable
+        state: 'on'
+      - condition: state
+        entity_id: sensor.model_y_charging
+        state:
+        - stopped
+        - no_power
+      - below: number.model_y_charge_limit
+        condition: numeric_state
+        entity_id: sensor.model_y_battery_level
+      sequence:
+      - action: script.notify_alert
+        data:
+          icon: mdi:ev-plug-tesla
+          message: 'Plugged in at {{ states(''sensor.model_y_battery_level'') | float(0)
+            | round(0) | int }}% (limit {{ states(''number.model_y_charge_limit'')
+            | int(0) }}%) but not charging. Car reports: {{ states(''sensor.model_y_charging'')
+            | replace(''_'', '' '') }}. Wall Connector: {{ states(''sensor.tesla_wall_connector_status'')
+            | replace(''_'', '' '') }}.'
+          priority: high
+          tag: tesla_not_charging
+          title: Space Ghost is not charging
+          ttl: 0
+    - alias: Wall Connector handle too hot
+      conditions:
+      - condition: trigger
+        id: handle_hot
+      sequence:
+      - action: script.notify_alert
+        data:
+          icon: mdi:thermometer-alert
+          message: Charge handle is at {{ states('sensor.tesla_wall_connector_handle_temperature')
+            | float(0) | round(0) | int }} F (alert at 140 F, your normal peak is
+            about 107 F). Check the handle, the EVDANCE cord connection and the charge
+            port.
+          priority: high
+          tag: tesla_handle_hot
+          title: Wall Connector handle hot
+          ttl: 0
+  max: 10
+  mode: parallel
+  variables:
+    open_items: '{% set ns = namespace(items=[]) %}{% if is_state(''lock.model_y_lock'',
+      ''unlocked'') %}{% set ns.items = ns.items + [''unlocked''] %}{% endif %}{%
+      for e, n in [(''binary_sensor.model_y_front_driver_door'', ''front driver door''),
+      (''binary_sensor.model_y_front_passenger_door'', ''front passenger door''),
+      (''binary_sensor.model_y_rear_driver_door'', ''rear driver door''), (''binary_sensor.model_y_rear_passenger_door'',
+      ''rear passenger door''), (''binary_sensor.model_y_front_driver_window'', ''front
+      driver window''), (''binary_sensor.model_y_front_passenger_window'', ''front
+      passenger window''), (''binary_sensor.model_y_rear_driver_window'', ''rear driver
+      window''), (''binary_sensor.model_y_rear_passenger_window'', ''rear passenger
+      window'')] %}{% if is_state(e, ''on'') %}{% set ns.items = ns.items + [n + ''
+      open''] %}{% endif %}{% endfor %}{% for e, n in [(''cover.model_y_frunk'', ''frunk''),
+      (''cover.model_y_trunk'', ''trunk''), (''cover.model_y_vent_windows'', ''vent
+      windows'')] %}{% if is_state(e, ''open'') %}{% set ns.items = ns.items + [n
+      + '' open''] %}{% endif %}{% endfor %}{{ ns.items }}'
