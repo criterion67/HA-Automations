@@ -9,7 +9,9 @@
     a rate limit, the automation stops and the previous report stays on the card rather
     than blanking it. Also runs 2 minutes after a Home Assistant restart so the card
     is never stale after a reboot. RETRY 2026-09-24: the AI call now retries once
-    after 30 seconds when Gemini is overloaded (503), instead of failing outright.'
+    after 30 seconds when Gemini is overloaded (503), instead of failing outright.
+    CLEAN STOP 2026-12-10: if the retry also fails, the run now stops cleanly (no
+    error logged) and the previous report stays on the card.'
   triggers:
   - id: hourly
     minutes: 0
@@ -117,8 +119,17 @@
           no quotation marks. Output only the sentences.'
         task_name: AI Weather Report
       response_variable: report
-    note: One retry after 30 seconds. If the retry also fails the run stops and the
-      previous report stays on the card.
+      continue_on_error: true
+      note: Retry. continue_on_error so a second Gemini failure is handled by the
+        clean stop below instead of failing the run.
+    note: One retry after 30 seconds if the first AI call failed.
+  - if:
+    - condition: template
+      value_template: '{{ report is not defined }}'
+    then:
+    - stop: Gemini unavailable after retry; previous report kept on the card
+    note: Both AI attempts failed. Stop cleanly so the run is not logged as an error
+      and the existing report stays.
   - action: input_text.set_value
     data:
       value: '{{ report.data | trim | truncate(250, True, '''') }}'
