@@ -1,28 +1,57 @@
 - id: '1782935490153'
   alias: Petkit - Feeding Schedule
-  description: Plays the 9000 Hz tone on the Dogs cast speaker to call Gracie at her
-    three meal times (7:00 AM, 12:00 PM, 6:00 PM). Feeding itself is done by the feeder's
-    own Petkit app schedule (30 g, 20 g, 30 g = 80 g daily), which keeps running offline
-    and on battery during outages. This automation no longer sends feed commands (changed
-    2026-10-31).
+  description: Plays the 9000 Hz tone on the Dogs cast speaker group to call Gracie
+    at her three meal times (7:00 AM, 12:00 PM, 6:00 PM). If the speaker has not started
+    playing within 15 seconds of the first attempt, it waits 5 seconds and plays the
+    tone once more (retry added 2026-12-12 after the 7:00 AM play failed on Dec 11
+    and Dec 12). Feeding itself is done by the feeder's own Petkit app schedule (30
+    g, 20 g, 30 g = 80 g daily), which keeps running offline and on battery during
+    outages. This automation no longer sends feed commands (changed 2026-10-31).
   triggers:
-  - trigger: time
-    at: 07:00:00
+  - at: 07:00:00
     id: morning
-  - trigger: time
-    at: '12:00:00'
+    trigger: time
+  - at: '12:00:00'
     id: midday
-  - trigger: time
-    at: '18:00:00'
+    trigger: time
+  - at: '18:00:00'
     id: evening
+    trigger: time
   actions:
   - action: media_player.play_media
-    target:
-      entity_id: media_player.dogs_cast
+    continue_on_error: true
     data:
       media:
         media_content_id: media-source://media_source/local/oscillator-9000-hz-tone.mp3
         media_content_type: audio/mpeg
         metadata: {}
-  mode: parallel
+    note: First attempt. continue_on_error so a failed cast does not end the run before
+      the retry.
+    target:
+      entity_id: media_player.dogs_cast
+  - continue_on_timeout: true
+    note: wait_template, not wait_for_trigger, because the speaker may already be
+      playing when the first call returns.
+    timeout:
+      seconds: 15
+    wait_template: '{{ states(''media_player.dogs_cast'') in [''playing'', ''buffering'']
+      }}'
+  - if:
+    - condition: template
+      value_template: '{{ not wait.completed }}'
+    note: Retry only when the first play never started.
+    then:
+    - delay:
+        seconds: 5
+    - action: media_player.play_media
+      data:
+        media:
+          media_content_id: media-source://media_source/local/oscillator-9000-hz-tone.mp3
+          media_content_type: audio/mpeg
+          metadata: {}
+      note: Single retry. No continue_on_error here so a second failure shows in the
+        trace.
+      target:
+        entity_id: media_player.dogs_cast
   max: 3
+  mode: parallel

@@ -59,7 +59,18 @@
     it from joining an outside open network. Trigger fridge_left_wifi fires when device_tracker.lg_smart_fridge2_open
     (UniFi tracker, MAC 44:27:45:c7:f1:62) changes from home to not_home, so Scott
     knows right away if the fridge leaves Krypton IoT. UniFi already waits its own
-    detection time before reporting not_home, so no extra delay is added.'
+    detection time before reporting not_home, so no extra delay is added.
+
+
+    DOOR LEFT OPEN 2026-12-12: the fridge''s built in door alarm no longer sounds
+    (Scott removed its speaker in Oct 2026 because it beeped nonstop while the WiFi
+    module and another harness were unplugged), so the door contacts take over. Triggers
+    fridge_door_open and freezer_drawer_open fire when binary_sensor.fridge_door_contact
+    or binary_sensor.freezer_drawer_contact has been open for 5 minutes and push a
+    high priority alert tagged fridge_door_open or freezer_drawer_open. Triggers fridge_door_closed
+    and freezer_drawer_closed (to off only, so a close that passes through unavailable
+    is not missed) clear that tag, but only when the previous state was on for at
+    least 5 minutes, so ordinary short openings send nothing to the phone.'
   triggers:
   - above: 45
     entity_id: sensor.temp_sensor_fridge
@@ -140,6 +151,26 @@
     from: home
     to: not_home
     id: fridge_left_wifi
+  - trigger: state
+    entity_id: binary_sensor.fridge_door_contact
+    to: 'on'
+    for:
+      minutes: 5
+    id: fridge_door_open
+  - trigger: state
+    entity_id: binary_sensor.freezer_drawer_contact
+    to: 'on'
+    for:
+      minutes: 5
+    id: freezer_drawer_open
+  - trigger: state
+    entity_id: binary_sensor.fridge_door_contact
+    to: 'off'
+    id: fridge_door_closed
+  - trigger: state
+    entity_id: binary_sensor.freezer_drawer_contact
+    to: 'off'
+    id: freezer_drawer_closed
   actions:
   - choose:
     - alias: Fridge above 45F for 20 min
@@ -293,5 +324,61 @@
             outside your firewall. Check the module.
           priority: high
           ttl: 0
+    - alias: Fridge door open 5 min
+      conditions:
+      - condition: trigger
+        id: fridge_door_open
+      sequence:
+      - action: script.notify_alert
+        data:
+          title: 🚪 Fridge Door Open
+          message: 'The refrigerator door has been open for 5 minutes. Current: {{
+            states(''sensor.temp_sensor_fridge'') | round(1) }}°F.'
+          tag: fridge_door_open
+          priority: high
+          ttl: 0
+    - alias: Freezer drawer open 5 min
+      conditions:
+      - condition: trigger
+        id: freezer_drawer_open
+      sequence:
+      - action: script.notify_alert
+        data:
+          title: 🚪 Freezer Drawer Open
+          message: 'The freezer drawer has been open for 5 minutes. Current: {{ states(''sensor.inkbird_kitchen_freezer_temperature'')
+            | round(1) }}°F.'
+          tag: freezer_drawer_open
+          priority: high
+          ttl: 0
+    - alias: Fridge door closed after an alert, clear it
+      conditions:
+      - condition: trigger
+        id: fridge_door_closed
+      - condition: template
+        note: Template is intentional. Checks that the door had been open at least
+          5 minutes before this close; no native condition can read how long the previous
+          state lasted. Do not convert.
+        value_template: '{{ trigger.platform == ''state'' and trigger.from_state is
+          not none and trigger.from_state.state == ''on'' and (trigger.to_state.last_changed
+          - trigger.from_state.last_changed).total_seconds() >= 300 }}'
+      sequence:
+      - action: script.notify_clear
+        data:
+          tag: fridge_door_open
+    - alias: Freezer drawer closed after an alert, clear it
+      conditions:
+      - condition: trigger
+        id: freezer_drawer_closed
+      - condition: template
+        note: Template is intentional. Checks that the drawer had been open at least
+          5 minutes before this close; no native condition can read how long the previous
+          state lasted. Do not convert.
+        value_template: '{{ trigger.platform == ''state'' and trigger.from_state is
+          not none and trigger.from_state.state == ''on'' and (trigger.to_state.last_changed
+          - trigger.from_state.last_changed).total_seconds() >= 300 }}'
+      sequence:
+      - action: script.notify_clear
+        data:
+          tag: freezer_drawer_open
   max: 10
   mode: parallel

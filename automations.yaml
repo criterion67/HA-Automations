@@ -9331,32 +9331,61 @@
   mode: single
 - id: '1782935490153'
   alias: Petkit - Feeding Schedule
-  description: Plays the 9000 Hz tone on the Dogs cast speaker to call Gracie at her
-    three meal times (7:00 AM, 12:00 PM, 6:00 PM). Feeding itself is done by the feeder's
-    own Petkit app schedule (30 g, 20 g, 30 g = 80 g daily), which keeps running offline
-    and on battery during outages. This automation no longer sends feed commands (changed
-    2026-10-31).
+  description: Plays the 9000 Hz tone on the Dogs cast speaker group to call Gracie
+    at her three meal times (7:00 AM, 12:00 PM, 6:00 PM). If the speaker has not started
+    playing within 15 seconds of the first attempt, it waits 5 seconds and plays the
+    tone once more (retry added 2026-12-12 after the 7:00 AM play failed on Dec 11
+    and Dec 12). Feeding itself is done by the feeder's own Petkit app schedule (30
+    g, 20 g, 30 g = 80 g daily), which keeps running offline and on battery during
+    outages. This automation no longer sends feed commands (changed 2026-10-31).
   triggers:
-  - trigger: time
-    at: 07:00:00
+  - at: 07:00:00
     id: morning
-  - trigger: time
-    at: '12:00:00'
+    trigger: time
+  - at: '12:00:00'
     id: midday
-  - trigger: time
-    at: '18:00:00'
+    trigger: time
+  - at: '18:00:00'
     id: evening
+    trigger: time
   actions:
   - action: media_player.play_media
-    target:
-      entity_id: media_player.dogs_cast
+    continue_on_error: true
     data:
       media:
         media_content_id: media-source://media_source/local/oscillator-9000-hz-tone.mp3
         media_content_type: audio/mpeg
         metadata: {}
-  mode: parallel
+    note: First attempt. continue_on_error so a failed cast does not end the run before
+      the retry.
+    target:
+      entity_id: media_player.dogs_cast
+  - continue_on_timeout: true
+    note: wait_template, not wait_for_trigger, because the speaker may already be
+      playing when the first call returns.
+    timeout:
+      seconds: 15
+    wait_template: '{{ states(''media_player.dogs_cast'') in [''playing'', ''buffering'']
+      }}'
+  - if:
+    - condition: template
+      value_template: '{{ not wait.completed }}'
+    note: Retry only when the first play never started.
+    then:
+    - delay:
+        seconds: 5
+    - action: media_player.play_media
+      data:
+        media:
+          media_content_id: media-source://media_source/local/oscillator-9000-hz-tone.mp3
+          media_content_type: audio/mpeg
+          metadata: {}
+      note: Single retry. No continue_on_error here so a second failure shows in the
+        trace.
+      target:
+        entity_id: media_player.dogs_cast
   max: 3
+  mode: parallel
 - id: '1784054695567'
   alias: Wonkavator Speed Up After Layer 2
   description: Switches Wonkavator 3D printer speed to Ludicrous once layer 2 has
@@ -12250,7 +12279,18 @@
     it from joining an outside open network. Trigger fridge_left_wifi fires when device_tracker.lg_smart_fridge2_open
     (UniFi tracker, MAC 44:27:45:c7:f1:62) changes from home to not_home, so Scott
     knows right away if the fridge leaves Krypton IoT. UniFi already waits its own
-    detection time before reporting not_home, so no extra delay is added.'
+    detection time before reporting not_home, so no extra delay is added.
+
+
+    DOOR LEFT OPEN 2026-12-12: the fridge''s built in door alarm no longer sounds
+    (Scott removed its speaker in Oct 2026 because it beeped nonstop while the WiFi
+    module and another harness were unplugged), so the door contacts take over. Triggers
+    fridge_door_open and freezer_drawer_open fire when binary_sensor.fridge_door_contact
+    or binary_sensor.freezer_drawer_contact has been open for 5 minutes and push a
+    high priority alert tagged fridge_door_open or freezer_drawer_open. Triggers fridge_door_closed
+    and freezer_drawer_closed (to off only, so a close that passes through unavailable
+    is not missed) clear that tag, but only when the previous state was on for at
+    least 5 minutes, so ordinary short openings send nothing to the phone.'
   triggers:
   - above: 45
     entity_id: sensor.temp_sensor_fridge
@@ -12331,6 +12371,26 @@
     from: home
     to: not_home
     id: fridge_left_wifi
+  - trigger: state
+    entity_id: binary_sensor.fridge_door_contact
+    to: 'on'
+    for:
+      minutes: 5
+    id: fridge_door_open
+  - trigger: state
+    entity_id: binary_sensor.freezer_drawer_contact
+    to: 'on'
+    for:
+      minutes: 5
+    id: freezer_drawer_open
+  - trigger: state
+    entity_id: binary_sensor.fridge_door_contact
+    to: 'off'
+    id: fridge_door_closed
+  - trigger: state
+    entity_id: binary_sensor.freezer_drawer_contact
+    to: 'off'
+    id: freezer_drawer_closed
   actions:
   - choose:
     - alias: Fridge above 45F for 20 min
@@ -12484,6 +12544,62 @@
             outside your firewall. Check the module.
           priority: high
           ttl: 0
+    - alias: Fridge door open 5 min
+      conditions:
+      - condition: trigger
+        id: fridge_door_open
+      sequence:
+      - action: script.notify_alert
+        data:
+          title: "\U0001F6AA Fridge Door Open"
+          message: 'The refrigerator door has been open for 5 minutes. Current: {{
+            states(''sensor.temp_sensor_fridge'') | round(1) }}°F.'
+          tag: fridge_door_open
+          priority: high
+          ttl: 0
+    - alias: Freezer drawer open 5 min
+      conditions:
+      - condition: trigger
+        id: freezer_drawer_open
+      sequence:
+      - action: script.notify_alert
+        data:
+          title: "\U0001F6AA Freezer Drawer Open"
+          message: 'The freezer drawer has been open for 5 minutes. Current: {{ states(''sensor.inkbird_kitchen_freezer_temperature'')
+            | round(1) }}°F.'
+          tag: freezer_drawer_open
+          priority: high
+          ttl: 0
+    - alias: Fridge door closed after an alert, clear it
+      conditions:
+      - condition: trigger
+        id: fridge_door_closed
+      - condition: template
+        note: Template is intentional. Checks that the door had been open at least
+          5 minutes before this close; no native condition can read how long the previous
+          state lasted. Do not convert.
+        value_template: '{{ trigger.platform == ''state'' and trigger.from_state is
+          not none and trigger.from_state.state == ''on'' and (trigger.to_state.last_changed
+          - trigger.from_state.last_changed).total_seconds() >= 300 }}'
+      sequence:
+      - action: script.notify_clear
+        data:
+          tag: fridge_door_open
+    - alias: Freezer drawer closed after an alert, clear it
+      conditions:
+      - condition: trigger
+        id: freezer_drawer_closed
+      - condition: template
+        note: Template is intentional. Checks that the drawer had been open at least
+          5 minutes before this close; no native condition can read how long the previous
+          state lasted. Do not convert.
+        value_template: '{{ trigger.platform == ''state'' and trigger.from_state is
+          not none and trigger.from_state.state == ''on'' and (trigger.to_state.last_changed
+          - trigger.from_state.last_changed).total_seconds() >= 300 }}'
+      sequence:
+      - action: script.notify_clear
+        data:
+          tag: freezer_drawer_open
   max: 10
   mode: parallel
 - id: '1787269760086'
@@ -13839,19 +13955,24 @@
           entity_id: scene.dusk_group
   mode: single
 - id: '1788391579286'
-  alias: Test - Fridge or Freezer Open Sound
-  description: 'TEST AUTOMATION. Plays the UniFi motion alert mp3 on the dining room
-    Cast speaker when the fridge door or the freezer drawer opens. The Cast device
-    plays its own cold start tone whenever a new cast session opens, and that tone
-    does not repeat while the session stays warm. To hide it, this automation drops
-    the volume to zero, plays the file once inaudibly to spend the tone, waits, restores
-    the volume, then plays the file again into the now warm session. Music Assistant
-    was ruled out on 2026-09-02: play_announcement failed with PlayerCommandFailed
-    because the Cast speakers cannot reach the stream server on 192.168.10.168 port
-    8097. MP3 SWITCH 2026-11-16: the Dining Room Speaker refused UniFi_Sounds_Motion_Alert.wav
-    (Failed to cast media, idle within about 60 ms, every run back to at least 2026-11-11),
-    so the same WAV was converted to UniFi_Sounds_Motion_Alert.mp3 (192 kbps, 44.1
-    kHz mono, 2.04 s) and both play steps now use it.'
+  alias: Fridge or Freezer Open Chime
+  description: 'Plays Chime.mp3 on the dining room Cast speaker when the fridge door
+    or the freezer drawer opens. The Cast device plays its own cold start tone whenever
+    a new cast session opens, and that tone does not repeat while the session stays
+    warm. To hide it, this automation drops the volume to zero, plays the file once
+    inaudibly to spend the tone, waits, restores the volume, then plays the file again
+    into the now warm session. Music Assistant was ruled out on 2026-09-02: play_announcement
+    failed with PlayerCommandFailed because the Cast speakers cannot reach the stream
+    server on 192.168.10.168 port 8097. MP3 SWITCH 2026-11-16: the Dining Room Speaker
+    refused UniFi_Sounds_Motion_Alert.wav (Failed to cast media, idle within about
+    60 ms, every run back to at least 2026-11-11), so the same WAV was converted to
+    UniFi_Sounds_Motion_Alert.mp3 (192 kbps, 44.1 kHz mono, 2.04 s) and both play
+    steps now use it. SOUND CHANGE 2026-12-12: Scott picked Chime.mp3 after auditioning
+    the chime files on the Dining Room speaker; both play steps now use it in place
+    of UniFi_Sounds_Motion_Alert.mp3. RENAMED 2026-12-12 from Test - Fridge or Freezer
+    Open Sound; now a permanent automation, mainly to hear when kids sneak into the
+    freezer. Entity ID changed the same day from automation.test_fridge_or_freezer_open_sound
+    to automation.fridge_open_chime; nothing referenced the old ID.'
   triggers:
   - entity_id:
     - binary_sensor.fridge_door_contact
@@ -13875,10 +13996,10 @@
       entity_id: media_player.dining_room_speaker_cast
     data:
       media:
-        media_content_id: media-source://media_source/local/UniFi_Sounds_Motion_Alert.mp3
+        media_content_id: media-source://media_source/local/Chime.mp3
         media_content_type: audio/mpeg
         metadata:
-          title: UniFi_Sounds_Motion_Alert.mp3
+          title: Chime.mp3
           thumbnail:
           media_class: music
           children_media_class:
@@ -13919,10 +14040,10 @@
       entity_id: media_player.dining_room_speaker_cast
     data:
       media:
-        media_content_id: media-source://media_source/local/UniFi_Sounds_Motion_Alert.mp3
+        media_content_id: media-source://media_source/local/Chime.mp3
         media_content_type: audio/mpeg
         metadata:
-          title: UniFi_Sounds_Motion_Alert.mp3
+          title: Chime.mp3
           thumbnail:
           media_class: music
           children_media_class:
