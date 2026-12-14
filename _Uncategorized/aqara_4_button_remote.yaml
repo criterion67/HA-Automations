@@ -12,7 +12,10 @@
     log template warnings. BUTTON 1 CLEARED 2026-10-28: button 1 single and double
     press actions were removed because this remote should not control anything in
     the office (office lights use the Zooz remote and Lutron Caseta switches). Button
-    1 is unassigned for now.'
+    1 is unassigned for now. TTS REMOVED 2026-12-13: the button 4 garage door announcements
+    were removed (they sent tts.speak to a media player, so they never spoke, and
+    Spook flagged them). Garage Door position change notifications v2 already announces
+    garage door changes on the bedroom speaker.'
   triggers:
   - topic: zigbee2mqtt/Aqara 4 button remote
     value_template: '{{ value_json.action | default('''') }}'
@@ -95,27 +98,16 @@
       - target:
           entity_id: cover.garage_door
         action: cover.close_cover
-      - parallel:
-        - sequence:
-          - type: issue_all_led_effect
-            domain: zha
-            device_id: cf2b54ede5b6725a721039bc1f9bb552
-            effect_type: Medium_Falling
-            color: 125
-            level: 79
-            duration: 15
-          - target:
-              entity_id: light.bedroom_alert_light
-            action: light.turn_off
-        - sequence:
-          - target:
-              entity_id: media_player.all_speakers
-            data:
-              cache: true
-              message: The garage door has been closed
-              language: en-US
-              voice: JennyNeural
-            action: tts.speak
+      - type: issue_all_led_effect
+        domain: zha
+        device_id: cf2b54ede5b6725a721039bc1f9bb552
+        effect_type: Medium_Falling
+        color: 125
+        level: 79
+        duration: 15
+      - target:
+          entity_id: light.bedroom_alert_light
+        action: light.turn_off
     - conditions:
       - condition: trigger
         id: 4th pressed 2x
@@ -123,31 +115,20 @@
       - target:
           entity_id: cover.garage_door
         action: cover.open_cover
-      - parallel:
-        - sequence:
-          - type: issue_all_led_effect
-            domain: zha
-            device_id: cf2b54ede5b6725a721039bc1f9bb552
-            effect_type: Medium_Rising
-            color: 221
-            level: 79
-            duration: 15
-          - target:
-              entity_id: light.bedroom_alert_light
-            data:
-              rgb_color:
-              - 255
-              - 0
-              - 0
-              flash: short
-            action: light.turn_on
-        - sequence:
-          - target:
-              entity_id: media_player.all_speakers
-            data:
-              cache: true
-              message: The garage door has been opened
-              language: en-US
-              voice: JennyNeural
-            action: tts.speak
+      - type: issue_all_led_effect
+        domain: zha
+        device_id: cf2b54ede5b6725a721039bc1f9bb552
+        effect_type: Medium_Rising
+        color: 221
+        level: 79
+        duration: 15
+      - target:
+          entity_id: light.bedroom_alert_light
+        data:
+          rgb_color:
+          - 255
+          - 0
+          - 0
+          flash: short
+        action: light.turn_on
   mode: single

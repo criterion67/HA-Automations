@@ -1,23 +1,57 @@
 - id: '1788369664861'
   alias: Dawn Dusk Routine (Sun Based)
-  description: Sun-based dawn/dusk routine. Temporary replacement for the illuminance-based
-    v5 while the WS90 lux sensor is unreliable. At dawn (sun.dawn) it opens the bedroom
+  description: 'Sun based dawn/dusk routine. At dawn (sun.dawn) it opens the bedroom
     curtains and activates the Dawn Group scene. At dusk (sun.dusk) it closes the
-    curtains and activates the Dusk Group scene, then reapplies the scene after 10
-    seconds. Re-enable v5 and disable this automation once the weather station is
-    fixed.
+    curtains and activates the Dusk Group scene.
+
+
+    CHANGED 2026-12-13: removed the curtains from the Dawn Group and Dusk Group scenes
+    (they caused a second curtain close at dusk) and removed the 10 second Dusk Group
+    re-run, which six nights of logs showed was never needed to turn any light on.
+    The illuminance based v5 was deleted; the weather station illuminance sensor will
+    not be used.
+
+
+    STARTUP CATCH-UP 2026-12-13: when Home Assistant starts, it checks whether today''s
+    dawn or dusk was missed while it was down (the Dawn Group or Dusk Group scene
+    was last activated before that event). A missed dawn is run if HA starts before
+    9 AM; a missed dusk is run if HA starts before 11 PM, when the Evening Routine
+    takes over. The catch-up waits one minute after startup so integrations can finish
+    loading.'
   triggers:
   - id: Dawn
     trigger: sun.dawn
   - id: Dusk
     trigger: sun.dusk
+  - trigger: homeassistant
+    event: start
+    id: Startup
+    note: Catch-up when Home Assistant was down or restarting at dawn or dusk.
   conditions: []
   actions:
   - choose:
     - conditions:
-      - condition: trigger
-        id: Dawn
+      - condition: or
+        conditions:
+        - condition: trigger
+          id: Dawn
+        - condition: and
+          conditions:
+          - condition: trigger
+            id: Startup
+          - condition: template
+            value_template: '{% set last_dawn = as_local(as_datetime(state_attr(''sun.sun'',''next_dawn'')))
+              - timedelta(days=1) %}{% set dawn_run = as_datetime(states(''scene.dawn_group''),
+              none) %}{{ last_dawn.date() == now().date() and now() >= last_dawn and
+              now() < today_at(''09:00'') and (dawn_run is none or dawn_run < last_dawn
+              - timedelta(minutes=2)) }}'
       sequence:
+      - if:
+        - condition: trigger
+          id: Startup
+        then:
+        - delay: 00:01:00
+          note: Give integrations time to finish loading after startup.
       - parallel:
         - action: scene.turn_on
           target:
@@ -26,9 +60,27 @@
           target:
             entity_id: cover.bedroom_curtains
     - conditions:
-      - condition: trigger
-        id: Dusk
+      - condition: or
+        conditions:
+        - condition: trigger
+          id: Dusk
+        - condition: and
+          conditions:
+          - condition: trigger
+            id: Startup
+          - condition: template
+            value_template: '{% set last_dusk = as_local(as_datetime(state_attr(''sun.sun'',''next_dusk'')))
+              - timedelta(days=1) %}{% set dusk_run = as_datetime(states(''scene.dusk_group''),
+              none) %}{{ last_dusk.date() == now().date() and now() >= last_dusk and
+              now() < today_at(''23:00'') and (dusk_run is none or dusk_run < last_dusk
+              - timedelta(minutes=2)) }}'
       sequence:
+      - if:
+        - condition: trigger
+          id: Startup
+        then:
+        - delay: 00:01:00
+          note: Give integrations time to finish loading after startup.
       - parallel:
         - action: scene.turn_on
           target:
@@ -36,8 +88,4 @@
         - action: cover.close_cover
           target:
             entity_id: cover.bedroom_curtains
-      - delay: 00:00:10
-      - action: scene.turn_on
-        target:
-          entity_id: scene.dusk_group
   mode: single

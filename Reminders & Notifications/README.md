@@ -11,9 +11,17 @@
 
 NOTIFY WRAPPER 2026-09-22: every direct notify.mobile_app_* call was replaced by script.notify_alert (or script.notify_clear for clear_notification) with the same message, title, tag, channel, importance, priority, ttl, actions, sticky, persistent, color, image, url and icon values, and target set to watch or bill where the call went to those devices. Delivery behavior is unchanged; channel and importance policy now lives in the shared scripts. |
 | Dashboard - HVAC Cost Show at 6 PM | Show HVAC cost summary cards on tablet for 30 minutes at 6 PM daily |
-| Dishwasher Cycle Timer and Pod Tracker | Monitors dishwasher cycles, sends notifications, manages pod usage, and stores start time for cycle countdown.
+| Dishwasher Cycle Timer and Pod Tracker | Rebuilt 2026-12-13 for the Bosch SHP78CM5N using the Home Connect operation state (sensor.dishwasher_operation_state), replacing the old Whirlpool power thresholds.
 
-NOTIFY WRAPPER 2026-09-22: every direct notify.mobile_app_* call was replaced by script.notify_alert (or script.notify_clear for clear_notification) with the same message, title, tag, channel, importance, priority, ttl, actions, sticky, persistent, color, image, url and icon values, and target set to watch or bill where the call went to those devices. Delivery behavior is unchanged; channel and importance policy now lives in the shared scripts. |
+CYCLE START (state becomes run while input_select.dishwasher is Off): subtracts one pod from counter.dishwasher_pods, stamps input_datetime.dishwasher_cycle_start, sets the status to Running, and sends a silent Quiet Notices notification with a 'No pod used' button. Tapping it adds the pod back.
+
+CYCLE FINISH (state becomes finished while status is Running): sends a silent finished notification and sets the status to Off. A cancelled program (aborting) sets the status to Off with a cancelled notice. Safety reset: if the dishwasher sits in ready for 30 minutes while the status still says Running (a finish missed during a cloud dropout), the status quietly returns to Off.
+
+DROPOUT GUARD: Home Connect often blips to unavailable. The Off/Running status acts as a latch, so a blip during a cycle (run to unavailable to run) cannot count a second pod or send a second finish.
+
+NFC: scanning the 'NFC - Dishwasher Pods Refilled' tag resets the pod count to its full 40.
+
+The unload reminder card is handled separately by automation.dishwasher_unload_reminder; the low pod alert by automation.dishwasher_pods_low_notification. |
 | Dishwasher Pods Low Notification | NOTIFY WRAPPER 2026-09-22: every direct notify.mobile_app_* call was replaced by script.notify_alert (or script.notify_clear for clear_notification) with the same message, title, tag, channel, importance, priority, ttl, actions, sticky, persistent, color, image, url and icon values, and target set to watch or bill where the call went to those devices. Delivery behavior is unchanged; channel and importance policy now lives in the shared scripts. |
 | Dog Door Position Notification  | When the position of the dog door changes, provide a push notification for specific change.
 
