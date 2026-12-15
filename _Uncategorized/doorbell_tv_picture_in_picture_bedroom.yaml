@@ -1,0 +1,18 @@
+- id: '1797297665539'
+  alias: Doorbell - TV Picture in Picture (Bedroom)
+  description: 'G6 Pro Doorbell ring shows the doorbell camera as picture in picture
+    on the Bedroom Google TV Streamer 4K through the QuickBars app (App ID EANM4DSR).
+    Only runs if the Streamer is on (Android TV Remote media_player). Pauses playback
+    if the Cast entity reports playing; Continue watching resumes, Close picture closes
+    it. Built 2026-12-14 from blueprint scott/doorbell_tv_quickbars.yaml. Chime and
+    TTS stay in V2: Doorbell - Button Pressed Notification Chime.'
+  use_blueprint:
+    input:
+      button_id: doorbell_bedroom
+      camera: camera.g6_pro_doorbell_medium_resolution_channel
+      doorbell: event.g6_pro_doorbell_doorbell
+      pause: true
+      playback: media_player.bedroom_tv_chromecast
+      tv: media_player.bedroom_tv_remote
+      tv_app_id: EANM4DSR
+    path: scott/doorbell_tv_quickbars.yaml

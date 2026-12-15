@@ -1,0 +1,105 @@
+- id: '1797297705279'
+  alias: Bedroom TV - Porch Person and Parcel Box Picture in Picture
+  description: 'Shows a camera picture (no pause, closes after 30 s) in the bottom
+    right of the Bedroom Google TV Streamer 4K through QuickBars (App ID EANM4DSR),
+    plus a small top left notification with a Close picture button. Trigger porch_person:
+    Front Porch/Yard camera person detected shows the Front Porch/Yard camera. Trigger
+    parcel_box_opened: Parcel Box contact opened shows the doorbell main camera, skipped
+    while the Bedroom doorbell picture automation is running, because reopening the
+    same camera would close that picture. Close picture works by sending the same
+    camera again, which QuickBars treats as close. Only runs if the Streamer is on.
+    A repeat of the same sensor within 40 s of it turning off is ignored. Mode restart
+    so a newer alert takes over the button wait of an older one. The Front Porch/Yard
+    Motion sensor was not used because it never turned on in 5 days of history. Built
+    2026-12-14; Close picture button added 2026-12-14.'
+  triggers:
+  - entity_id: binary_sensor.g6_ptz_1_person_detected
+    from: 'off'
+    id: porch_person
+    to: 'on'
+    trigger: state
+  - entity_id: binary_sensor.parcel_box_contact
+    from: 'off'
+    id: parcel_box_opened
+    to: 'on'
+    trigger: state
+  conditions:
+  - alias: Bedroom Streamer is on
+    condition: state
+    entity_id: media_player.bedroom_tv_remote
+    state: 'on'
+  - alias: Sensor was off for more than 40 s before this trigger
+    condition: template
+    value_template: '{{ (trigger.to_state.last_changed - trigger.from_state.last_changed).total_seconds()
+      > 40 }}'
+  - alias: Porch person, or parcel box while the Bedroom doorbell picture is not up
+    condition: or
+    conditions:
+    - condition: trigger
+      id: porch_person
+    - attribute: current
+      condition: state
+      entity_id: automation.doorbell_tv_picture_in_picture_bedroom
+      state: 0
+  actions:
+  - alias: Pick camera and text for this trigger
+    variables:
+      camera: '{{ ''camera.g6_ptz_high_resolution_channel'' if trigger.id == ''porch_person''
+        else ''camera.g6_pro_doorbell_medium_resolution_channel'' }}'
+      camera_title: '{{ ''Front Porch'' if trigger.id == ''porch_person'' else ''Parcel
+        Box Opened'' }}'
+      notify_icon: '{{ ''mdi:walk'' if trigger.id == ''porch_person'' else ''mdi:package-variant-closed''
+        }}'
+      notify_title: '{{ ''🚶 Someone on the front porch'' if trigger.id == ''porch_person''
+        else ''📦 Parcel box opened'' }}'
+      start: '{{ as_timestamp(now()) }}'
+  - alias: Show the camera picture
+    event: quickbars.open
+    event_data:
+      auto_hide: 30
+      camera_entity: '{{ camera }}'
+      camera_title: '{{ camera_title }}'
+      id: EANM4DSR
+      position: bottom_right
+      show_title: true
+      show_toast: false
+      size: medium
+  - alias: Show the Close picture notification
+    event: quickbars.notify
+    event_data:
+      actions:
+      - id: porch_parcel_close
+        label: Close picture
+      cid: porch_parcel_tv
+      duration: 30
+      id: EANM4DSR
+      interrupt: true
+      mdi_icon: '{{ notify_icon }}'
+      message: The picture closes by itself in 30 seconds.
+      position: top_left
+      title: '{{ notify_title }}'
+  - alias: Wait for Close picture
+    continue_on_timeout: false
+    timeout:
+      seconds: 30
+    wait_for_trigger:
+    - event_data:
+        action_id: porch_parcel_close
+      event_type: quickbars.action
+      trigger: event
+  - alias: Close the picture if it is still showing (same camera again closes it)
+    if:
+    - condition: template
+      value_template: '{{ as_timestamp(now()) - start < 30 }}'
+    then:
+    - event: quickbars.open
+      event_data:
+        auto_hide: 30
+        camera_entity: '{{ camera }}'
+        camera_title: '{{ camera_title }}'
+        id: EANM4DSR
+        position: bottom_right
+        show_title: true
+        show_toast: false
+        size: medium
+  mode: restart

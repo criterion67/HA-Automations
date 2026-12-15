@@ -1,15 +1,15 @@
 - id: '1753663543034'
   alias: 'V2: Doorbell - Button Pressed Notification Chime'
-  description: 'G6 Pro Doorbell button pressed. Streams camera to TVs, plays chime
-    and TTS announcement on Dining Room Speaker. Uses medium resolution channel (1440x1920)
-    as high-res portrait stream is not rendered correctly by Chromecast. Triggers
-    on the doorbell ring event entity (the old doorbell binary sensor is deprecated
-    and stops working in 2027.1). CHIME FILE 2026-11-16: switched the chime from sounds_sounds_ring_button_Chime.wav
+  description: 'G6 Pro Doorbell button pressed. Plays the UniFi ring chime 3 times
+    and a TTS announcement on the Dining Room Speaker. Triggers on the doorbell ring
+    event entity (the old doorbell binary sensor is deprecated and stops working in
+    2027.1). CHIME FILE 2026-11-16: switched the chime from sounds_sounds_ring_button_Chime.wav
     to UniFi_Sounds_Ring_button_Chime.mp3 because the Dining Room Speaker refused
-    the WAV (Failed to cast media, went idle at once) while the MP3 (UniFi ring chime
-    by file name) plays in full on that speaker. RESUME GUARD 2026-11-16: the resume
-    step now runs only when the Living Room TV is paused, because calling media_play
-    with nothing queued raised The queue is empty and ended every run in an error.'
+    the WAV (Failed to cast media, went idle at once) while the MP3 plays in full
+    on that speaker. TV DISPLAY 2026-12-14: casting the camera to the TVs was removed;
+    the doorbell camera now appears as a QuickBars picture in picture overlay through
+    the three Doorbell - TV Picture in Picture automations (Bedroom, Living Room,
+    Garage).'
   triggers:
   - trigger: event.received
     target:
@@ -19,93 +19,45 @@
       - ring
   conditions: []
   actions:
-  - parallel:
-    - data:
-        media_player: media_player.bedroom_tv_chromecast
-        format: hls
-      target:
-        entity_id: camera.g6_pro_doorbell_medium_resolution_channel
-      action: camera.play_stream
-    - data:
-        media_player: media_player.onn_streaming_device_4k_pro
-        format: hls
-      target:
-        entity_id: camera.g6_pro_doorbell_medium_resolution_channel
-      action: camera.play_stream
-    - sequence:
-      - repeat:
-          count: 3
-          sequence:
-          - data:
-              media:
-                media_content_id: media-source://media_source/local/UniFi_Sounds_Ring_button_Chime.mp3
-                media_content_type: audio/mpeg
-                metadata:
-                  title: UniFi_Sounds_Ring_button_Chime.mp3
-                  thumbnail: null
-                  media_class: music
-                  children_media_class: null
-                  navigateIds:
-                  - {}
-                  - media_content_type: app
-                    media_content_id: media-source://media_source
-            target:
-              entity_id: media_player.dining_room_speaker_cast
-            action: media_player.play_media
-          - delay:
-              seconds: 3
-      - delay:
-          seconds: 2
+  - repeat:
+      count: 3
+      sequence:
       - data:
           media:
-            media_content_id: media-source://tts/tts.home_assistant_cloud?message=Someone%27s+at+the+front+door.&language=en-US&voice=JennyNeural
-            media_content_type: provider
+            media_content_id: media-source://media_source/local/UniFi_Sounds_Ring_button_Chime.mp3
+            media_content_type: audio/mpeg
             metadata:
-              title: Someone's at the front door.
-              thumbnail: https://brands.home-assistant.io/_/tts/logo.png
-              media_class: app
+              title: UniFi_Sounds_Ring_button_Chime.mp3
+              thumbnail: null
+              media_class: music
               children_media_class: null
               navigateIds:
               - {}
               - media_content_type: app
-                media_content_id: media-source://tts
-              - media_content_type: provider
-                media_content_id: media-source://tts/tts.home_assistant_cloud?message=Someone%27s+at+the+front+door.&language=en-US&voice=JennyNeural
+                media_content_id: media-source://media_source
         target:
           entity_id: media_player.dining_room_speaker_cast
         action: media_player.play_media
-    - data:
-        media_player: media_player.living_room_tv_2
-        format: hls
-      target:
-        entity_id: camera.g6_pro_doorbell_medium_resolution_channel
-      action: camera.play_stream
-    - sequence:
-      - alias: Pause living room TV if currently playing
-        if:
-        - condition: state
-          entity_id: media_player.living_room_tv
-          state: playing
-        then:
-        - action: media_player.media_pause
-          target:
-            entity_id: media_player.living_room_tv
-          data: {}
-      - alias: Display camera for 1 minute
-        delay: 00:01:00
-      - alias: Stop doorbell camera stream on Living Room TV
-        action: media_player.media_stop
-        target:
-          entity_id: media_player.onn_streaming_device_4k_pro
-        data: {}
-      - alias: Resume previous Living Room TV playback, only if it is paused
-        if:
-        - condition: state
-          entity_id: media_player.living_room_tv
-          state: paused
-        then:
-        - action: media_player.media_play
-          target:
-            entity_id: media_player.living_room_tv
-          data: {}
+      - delay:
+          seconds: 3
+  - delay:
+      seconds: 2
+  - data:
+      media:
+        media_content_id: media-source://tts/tts.home_assistant_cloud?message=Someone%27s+at+the+front+door.&language=en-US&voice=JennyNeural
+        media_content_type: provider
+        metadata:
+          title: Someone's at the front door.
+          thumbnail: https://brands.home-assistant.io/_/tts/logo.png
+          media_class: app
+          children_media_class: null
+          navigateIds:
+          - {}
+          - media_content_type: app
+            media_content_id: media-source://tts
+          - media_content_type: provider
+            media_content_id: media-source://tts/tts.home_assistant_cloud?message=Someone%27s+at+the+front+door.&language=en-US&voice=JennyNeural
+    target:
+      entity_id: media_player.dining_room_speaker_cast
+    action: media_player.play_media
   mode: single
