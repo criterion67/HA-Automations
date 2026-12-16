@@ -1,0 +1,83 @@
+- id: '1797378593585'
+  alias: Thermostat Matter Watchdog
+  description: Watches the Honeywell X8S (climate.indoor_thermostat, the only Matter
+    device). If it stays unavailable for 15 minutes, restarts the Matter Server app
+    once (the fix that worked 2026-12-15, when Matter Server got stuck on stale IPv6
+    addresses) and sends a quiet notice. If still unavailable 10 minutes after the
+    restart, sends a louder alert and stops; it never restarts more than once per
+    outage. Sends a quiet back online notice when an outage of 15+ minutes ends.
+  triggers:
+  - entity_id: climate.indoor_thermostat
+    for:
+      minutes: 15
+    id: down
+    to: unavailable
+    trigger: state
+  - entity_id: climate.indoor_thermostat
+    from:
+    - unavailable
+    - unknown
+    id: recovered
+    not_to:
+    - unavailable
+    - unknown
+    trigger: state
+  conditions: []
+  actions:
+  - choose:
+    - conditions:
+      - condition: trigger
+        id: down
+      sequence:
+      - action: notify.mobile_app_pixel_9
+        data:
+          data:
+            channel: Quiet Notices
+            importance: low
+            tag: thermostat_watchdog
+          message: Indoor thermostat unavailable for 15 minutes. Restarting Matter
+            Server automatically.
+          title: Thermostat offline
+      - action: hassio.app_restart
+        data:
+          app: core_matter_server
+      - continue_on_timeout: true
+        timeout:
+          minutes: 10
+        wait_for_trigger:
+        - entity_id: climate.indoor_thermostat
+          from:
+          - unavailable
+          - unknown
+          not_to:
+          - unavailable
+          - unknown
+          trigger: state
+      - condition: state
+        entity_id: climate.indoor_thermostat
+        state:
+        - unavailable
+        - unknown
+      - action: notify.mobile_app_pixel_9
+        data:
+          data:
+            channel: Thermostat Alerts
+            importance: high
+            tag: thermostat_watchdog
+          message: Indoor thermostat is still unavailable 10 minutes after the Matter
+            Server restart. HA cannot control it. Check the thermostat.
+          title: Thermostat still offline
+    - conditions:
+      - condition: trigger
+        id: recovered
+      - '{{ (now() - trigger.from_state.last_changed).total_seconds() >= 900 }}'
+      sequence:
+      - action: notify.mobile_app_pixel_9
+        data:
+          data:
+            channel: Quiet Notices
+            importance: low
+            tag: thermostat_watchdog
+          message: Indoor thermostat is reachable again in Home Assistant.
+          title: Thermostat back online
+  mode: parallel
