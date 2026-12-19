@@ -15617,3 +15617,66 @@
           message: Indoor thermostat is reachable again in Home Assistant.
           title: Thermostat back online
   mode: parallel
+- id: '1797649791383'
+  alias: Thermostat Change Notice
+  description: 'Sends Scott a quiet notice on his Pixel whenever the indoor thermostat
+    (climate.indoor_thermostat) mode or setpoint changes, naming who made the change:
+    a person''s HA login (matched through person entities), an automation, or the
+    thermostat itself (no HA context, meaning the wall unit). A mode change sends
+    one notice that includes the new setpoint, since the X8S keeps separate heat and
+    cool setpoints. Changes to or from unavailable or unknown are ignored. Built 2026-12-18
+    after setpoints kept shifting unexpectedly.'
+  triggers:
+  - entity_id: climate.indoor_thermostat
+    id: mode
+    not_from:
+    - unavailable
+    - unknown
+    not_to:
+    - unavailable
+    - unknown
+    trigger: state
+  - attribute: temperature
+    entity_id: climate.indoor_thermostat
+    id: setpoint
+    trigger: state
+  conditions: []
+  actions:
+  - choose:
+    - alias: Mode changed
+      conditions:
+      - condition: trigger
+        id: mode
+      sequence:
+      - action: notify.mobile_app_pixel_9
+        data:
+          data:
+            channel: Quiet Notices
+            importance: low
+          message: '{{ trigger.from_state.state | title }} to {{ trigger.to_state.state
+            | title }}, setpoint now {{ setpoint }}°. Changed by {{ who }}.'
+          title: Thermostat mode changed
+    - alias: Setpoint changed, mode unchanged
+      conditions:
+      - condition: trigger
+        id: setpoint
+      - '{{ trigger.from_state is not none and trigger.from_state.state == trigger.to_state.state
+        and trigger.to_state.state not in [''unavailable'', ''unknown''] and trigger.to_state.attributes.temperature
+        is not none }}'
+      sequence:
+      - action: notify.mobile_app_pixel_9
+        data:
+          data:
+            channel: Quiet Notices
+            importance: low
+          message: '{{ trigger.from_state.attributes.temperature }}° to {{ setpoint
+            }}° ({{ trigger.to_state.state | title }}). Changed by {{ who }}.'
+          title: Thermostat setpoint changed
+  mode: parallel
+  variables:
+    setpoint: '{{ trigger.to_state.attributes.temperature }}'
+    who: '{% set uid = trigger.to_state.context.user_id %}{% set names = states.person
+      | selectattr(''attributes.user_id'', ''defined'') | selectattr(''attributes.user_id'',
+      ''eq'', uid) | map(attribute=''name'') | list %}{% if uid and names %}{{ names[0]
+      }} (HA){% elif uid %}another HA login{% elif trigger.to_state.context.parent_id
+      %}an automation{% else %}the thermostat itself{% endif %}'
