@@ -1,9 +1,10 @@
 - id: '1772668684102'
   alias: Medication Reminders with Mounjaro
   description: Provides audible reminders and visual alerts for taking medications
-    at designated times and days. Uses parallel actions for efficiency and restores
-    TV lights to their original state after reminders. Includes a single retry if
-    the bedroom Cast group drops the session before the announcement plays.
+    at designated times and days. Uses parallel actions for efficiency, then sets
+    the TV backlight (WLED) back to the Solid effect and restores it to its original
+    state (off, or handed back to Adaptive Lighting) after reminders. Includes a single
+    retry if the bedroom Cast group drops the session before the announcement plays.
   triggers:
   - at: 07:00:00
     id: morning_1
@@ -94,6 +95,14 @@
       minutes, so a state of off six seconds in means the Cast session dropped before
       the audio loaded and nothing was spoken.
   - delay: 00:00:20
+  - action: light.turn_on
+    target:
+      entity_id: light.tv_lights
+    data:
+      effect: Solid
+    note: Stops the WLED Rainbow effect before restoring. WLED keeps running an effect
+      when only color or brightness changes, so Adaptive Lighting alone would leave
+      the rainbow on, and a light turned off would come back on still in Rainbow.
   - choose:
     - conditions:
       - condition: template
@@ -113,6 +122,16 @@
           a native state condition would re-evaluate at check time and break the save
           and restore logic. Do not convert.
       sequence:
+      - action: adaptive_lighting.set_manual_control
+        target:
+          entity_id: switch.adaptive_lighting_bedroom
+        data:
+          lights:
+          - light.tv_lights
+          manual_control: false
+        note: The rainbow scene and the Solid effect step mark the TV backlight as
+          manually controlled, which would stop Adaptive Lighting from adjusting it
+          afterward. Clear that before handing it back.
       - data:
           lights:
           - light.tv_lights

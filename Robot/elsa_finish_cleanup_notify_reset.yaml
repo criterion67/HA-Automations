@@ -12,25 +12,25 @@
   triggers:
   - id: docked
     trigger: state
-    entity_id: vacuum.z60_ultra_roller_complete
+    entity_id: vacuum.elsa
     to: docked
     for:
       seconds: 5
   - id: idle
     trigger: state
-    entity_id: vacuum.z60_ultra_roller_complete
+    entity_id: vacuum.elsa
     to: idle
     for:
       seconds: 5
   - id: completed
     trigger: state
-    entity_id: sensor.z60_ultra_roller_complete_task_status
+    entity_id: sensor.elsa_task_status
     to: completed
     for:
       seconds: 5
   - id: drying
     trigger: state
-    entity_id: sensor.z60_ultra_roller_complete_state
+    entity_id: sensor.elsa_state
     to: drying
     for:
       minutes: 1
@@ -42,13 +42,11 @@
         }}'
       valid_transition: '{{ trigger.from_state is not none and trigger.from_state.state
         not in [''unknown'',''unavailable''] }}'
-      v_state: '{{ states(''vacuum.z60_ultra_roller_complete'') }}'
-      task_status: '{{ states(''sensor.z60_ultra_roller_complete_task_status'') }}'
-      dryer: '{{ states(''sensor.z60_ultra_roller_complete_state'') }}'
-      area: '{{ state_attr(''vacuum.z60_ultra_roller_complete'',''cleaned_area'')
-        or '''' }}'
-      time_min: '{{ state_attr(''vacuum.z60_ultra_roller_complete'',''cleaning_time'')
-        or '''' }}'
+      v_state: '{{ states(''vacuum.elsa'') }}'
+      task_status: '{{ states(''sensor.elsa_task_status'') }}'
+      dryer: '{{ states(''sensor.elsa_state'') }}'
+      area: '{{ state_attr(''vacuum.elsa'',''cleaned_area'') or '''' }}'
+      time_min: '{{ state_attr(''vacuum.elsa'',''cleaning_time'') or '''' }}'
   - choose:
     - conditions:
       - condition: template

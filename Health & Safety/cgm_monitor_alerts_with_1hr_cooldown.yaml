@@ -2,7 +2,9 @@
   alias: CGM Monitor & Alerts (with 1hr cooldown)
   description: 'Monitors blood glucose levels from sensor.librelink_glucose_measurement.
     Triggers critical alerts for readings below 40. Plays TTS alert, sends notification,
-    and flashes TV lights red.
+    and flashes TV lights red for 10 seconds, then restores them to their previous
+    state (off, or handed back to Adaptive Lighting), the same way the medication
+    reminder does.
 
 
     NOTIFY WRAPPER 2026-09-22: every notify.mobile_app_pixel_9 call was replaced by
@@ -23,6 +25,8 @@
     trigger: numeric_state
   conditions: []
   actions:
+  - variables:
+      tv_lights_were_on: '{{ is_state(''light.tv_lights'', ''on'') }}'
   - action: media_player.play_media
     target:
       entity_id: media_player.all_speakers
@@ -45,8 +49,41 @@
       color_name: red
       brightness_pct: 100
   - delay: 00:00:10
-  - action: light.turn_off
-    target:
-      entity_id: light.tv_lights
-    data: {}
+  - choose:
+    - conditions:
+      - condition: template
+        value_template: '{{ not tv_lights_were_on }}'
+        note: Template is intentional. Tests the captured variable tv_lights_were_on;
+          a native state condition would re-evaluate at check time and break the save
+          and restore logic. Do not convert.
+      sequence:
+      - action: light.turn_off
+        target:
+          entity_id: light.tv_lights
+        data: {}
+    - conditions:
+      - condition: template
+        value_template: '{{ tv_lights_were_on }}'
+        note: Template is intentional. Tests the captured variable tv_lights_were_on;
+          a native state condition would re-evaluate at check time and break the save
+          and restore logic. Do not convert.
+      sequence:
+      - action: adaptive_lighting.set_manual_control
+        target:
+          entity_id: switch.adaptive_lighting_bedroom
+        data:
+          lights:
+          - light.tv_lights
+          manual_control: false
+        note: The red flash marks the TV backlight as manually controlled. Clear that
+          before handing it back to Adaptive Lighting.
+      - action: adaptive_lighting.apply
+        data:
+          lights:
+          - light.tv_lights
+          adapt_color: true
+          adapt_brightness: true
+          turn_on_lights: true
+          prefer_rgb_color: true
+          transition: '45'
   mode: single

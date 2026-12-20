@@ -1435,7 +1435,9 @@
   alias: CGM Monitor & Alerts (with 1hr cooldown)
   description: 'Monitors blood glucose levels from sensor.librelink_glucose_measurement.
     Triggers critical alerts for readings below 40. Plays TTS alert, sends notification,
-    and flashes TV lights red.
+    and flashes TV lights red for 10 seconds, then restores them to their previous
+    state (off, or handed back to Adaptive Lighting), the same way the medication
+    reminder does.
 
 
     NOTIFY WRAPPER 2026-09-22: every notify.mobile_app_pixel_9 call was replaced by
@@ -1456,6 +1458,8 @@
     trigger: numeric_state
   conditions: []
   actions:
+  - variables:
+      tv_lights_were_on: '{{ is_state(''light.tv_lights'', ''on'') }}'
   - action: media_player.play_media
     target:
       entity_id: media_player.all_speakers
@@ -1478,10 +1482,43 @@
       color_name: red
       brightness_pct: 100
   - delay: 00:00:10
-  - action: light.turn_off
-    target:
-      entity_id: light.tv_lights
-    data: {}
+  - choose:
+    - conditions:
+      - condition: template
+        value_template: '{{ not tv_lights_were_on }}'
+        note: Template is intentional. Tests the captured variable tv_lights_were_on;
+          a native state condition would re-evaluate at check time and break the save
+          and restore logic. Do not convert.
+      sequence:
+      - action: light.turn_off
+        target:
+          entity_id: light.tv_lights
+        data: {}
+    - conditions:
+      - condition: template
+        value_template: '{{ tv_lights_were_on }}'
+        note: Template is intentional. Tests the captured variable tv_lights_were_on;
+          a native state condition would re-evaluate at check time and break the save
+          and restore logic. Do not convert.
+      sequence:
+      - action: adaptive_lighting.set_manual_control
+        target:
+          entity_id: switch.adaptive_lighting_bedroom
+        data:
+          lights:
+          - light.tv_lights
+          manual_control: false
+        note: The red flash marks the TV backlight as manually controlled. Clear that
+          before handing it back to Adaptive Lighting.
+      - action: adaptive_lighting.apply
+        data:
+          lights:
+          - light.tv_lights
+          adapt_color: true
+          adapt_brightness: true
+          turn_on_lights: true
+          prefer_rgb_color: true
+          transition: '45'
   mode: single
 - id: '1745720049235'
   alias: Dishwasher Cycle Timer and Pod Tracker
@@ -3665,25 +3702,25 @@
   triggers:
   - id: docked
     trigger: state
-    entity_id: vacuum.z60_ultra_roller_complete
+    entity_id: vacuum.elsa
     to: docked
     for:
       seconds: 5
   - id: idle
     trigger: state
-    entity_id: vacuum.z60_ultra_roller_complete
+    entity_id: vacuum.elsa
     to: idle
     for:
       seconds: 5
   - id: completed
     trigger: state
-    entity_id: sensor.z60_ultra_roller_complete_task_status
+    entity_id: sensor.elsa_task_status
     to: completed
     for:
       seconds: 5
   - id: drying
     trigger: state
-    entity_id: sensor.z60_ultra_roller_complete_state
+    entity_id: sensor.elsa_state
     to: drying
     for:
       minutes: 1
@@ -3695,13 +3732,11 @@
         }}'
       valid_transition: '{{ trigger.from_state is not none and trigger.from_state.state
         not in [''unknown'',''unavailable''] }}'
-      v_state: '{{ states(''vacuum.z60_ultra_roller_complete'') }}'
-      task_status: '{{ states(''sensor.z60_ultra_roller_complete_task_status'') }}'
-      dryer: '{{ states(''sensor.z60_ultra_roller_complete_state'') }}'
-      area: '{{ state_attr(''vacuum.z60_ultra_roller_complete'',''cleaned_area'')
-        or '''' }}'
-      time_min: '{{ state_attr(''vacuum.z60_ultra_roller_complete'',''cleaning_time'')
-        or '''' }}'
+      v_state: '{{ states(''vacuum.elsa'') }}'
+      task_status: '{{ states(''sensor.elsa_task_status'') }}'
+      dryer: '{{ states(''sensor.elsa_state'') }}'
+      area: '{{ state_attr(''vacuum.elsa'',''cleaned_area'') or '''' }}'
+      time_min: '{{ state_attr(''vacuum.elsa'',''cleaning_time'') or '''' }}'
   - choose:
     - conditions:
       - condition: template
@@ -6459,8 +6494,8 @@
   mode: single
 - id: '1772667727371'
   alias: Vacuum Bedroom & Bathroom via Inovelli Config Button
-  description: Hold the config button on the Inovelli bedroom switch to vacuum bedroom
-    (segment 1) and bathroom (segment 2).
+  description: Hold the config button on the Inovelli bedroom switch to vacuum the
+    Primary Bedroom (segment 5) and Bathroom (segment 8).
   triggers:
   - device_id: cf2b54ede5b6725a721039bc1f9bb552
     domain: zha
@@ -6469,11 +6504,15 @@
     trigger: device
   conditions: []
   actions:
-  - action: button.press
-    metadata: {}
+  - action: vacuum.send_command
     target:
-      entity_id: button.z60_ultra_roller_complete_shortcut_5
-    data: {}
+      entity_id: vacuum.elsa
+    data:
+      command: clean_segment
+      params:
+        segments:
+        - 5
+        - 8
   mode: single
 - id: '1772667736481'
   alias: CO2 Level Monitor
@@ -6746,9 +6785,10 @@
 - id: '1772668684102'
   alias: Medication Reminders with Mounjaro
   description: Provides audible reminders and visual alerts for taking medications
-    at designated times and days. Uses parallel actions for efficiency and restores
-    TV lights to their original state after reminders. Includes a single retry if
-    the bedroom Cast group drops the session before the announcement plays.
+    at designated times and days. Uses parallel actions for efficiency, then sets
+    the TV backlight (WLED) back to the Solid effect and restores it to its original
+    state (off, or handed back to Adaptive Lighting) after reminders. Includes a single
+    retry if the bedroom Cast group drops the session before the announcement plays.
   triggers:
   - at: 07:00:00
     id: morning_1
@@ -6839,6 +6879,14 @@
       minutes, so a state of off six seconds in means the Cast session dropped before
       the audio loaded and nothing was spoken.
   - delay: 00:00:20
+  - action: light.turn_on
+    target:
+      entity_id: light.tv_lights
+    data:
+      effect: Solid
+    note: Stops the WLED Rainbow effect before restoring. WLED keeps running an effect
+      when only color or brightness changes, so Adaptive Lighting alone would leave
+      the rainbow on, and a light turned off would come back on still in Rainbow.
   - choose:
     - conditions:
       - condition: template
@@ -6858,6 +6906,16 @@
           a native state condition would re-evaluate at check time and break the save
           and restore logic. Do not convert.
       sequence:
+      - action: adaptive_lighting.set_manual_control
+        target:
+          entity_id: switch.adaptive_lighting_bedroom
+        data:
+          lights:
+          - light.tv_lights
+          manual_control: false
+        note: The rainbow scene and the Solid effect step mark the TV backlight as
+          manually controlled, which would stop Adaptive Lighting from adjusting it
+          afterward. Clear that before handing it back.
       - data:
           lights:
           - light.tv_lights

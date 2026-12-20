@@ -1,7 +1,7 @@
 - id: '1772667727371'
   alias: Vacuum Bedroom & Bathroom via Inovelli Config Button
-  description: Hold the config button on the Inovelli bedroom switch to vacuum bedroom
-    (segment 1) and bathroom (segment 2).
+  description: Hold the config button on the Inovelli bedroom switch to vacuum the
+    Primary Bedroom (segment 5) and Bathroom (segment 8).
   triggers:
   - device_id: cf2b54ede5b6725a721039bc1f9bb552
     domain: zha
@@ -10,9 +10,13 @@
     trigger: device
   conditions: []
   actions:
-  - action: button.press
-    metadata: {}
+  - action: vacuum.send_command
     target:
-      entity_id: button.z60_ultra_roller_complete_shortcut_5
-    data: {}
+      entity_id: vacuum.elsa
+    data:
+      command: clean_segment
+      params:
+        segments:
+        - 5
+        - 8
   mode: single
