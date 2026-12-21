@@ -3735,8 +3735,10 @@
       v_state: '{{ states(''vacuum.elsa'') }}'
       task_status: '{{ states(''sensor.elsa_task_status'') }}'
       dryer: '{{ states(''sensor.elsa_state'') }}'
-      area: '{{ state_attr(''vacuum.elsa'',''cleaned_area'') or '''' }}'
-      time_min: '{{ state_attr(''vacuum.elsa'',''cleaning_time'') or '''' }}'
+      area: '{{ states(''sensor.elsa_cleaned_area'') | round(0) if has_value(''sensor.elsa_cleaned_area'')
+        else '''' }}'
+      time_min: '{{ states(''sensor.elsa_cleaning_time'') | round(0) if has_value(''sensor.elsa_cleaning_time'')
+        else '''' }}'
   - choose:
     - conditions:
       - condition: template
