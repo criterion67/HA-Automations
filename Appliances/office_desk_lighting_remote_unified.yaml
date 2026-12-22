@@ -6,7 +6,8 @@
     B1 hold reserved; B2 single toggles ceiling presence mode, B2 double toggles ceiling
     light; B3 single toggles office fan; B4 single toggles Office Lamps (Zigbee group).
     Moved from zwave_js_value_notification bus events to event.received on 2026-11-25
-    after those bus events stopped firing.'
+    after those bus events stopped firing. NOTE 2026-12-21: B3 single (office fan
+    toggle) is disabled while the Office Fan plug powers the Christmas tree.'
   triggers:
   - entity_id: switch.office_lamps
     to: 'on'
@@ -124,6 +125,9 @@
         target:
           entity_id: fan.office_fan
         data: {}
+        enabled: false
+        note: 'Disabled 2026-12-21: Office Fan plug is powering the Christmas tree
+          this season. Re-enable when the fan is back on the plug.'
     - conditions:
       - condition: trigger
         id: zen37_scene004_single
