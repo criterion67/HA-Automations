@@ -1,0 +1,25 @@
+- id: '1797980887100'
+  alias: Tablets - Edit Mode Auto Off
+  description: Turns off Tablet Edit Mode (the pencil icon on Scott's Dashboard (Tablet))
+    after it has been on for 15 minutes, so the bedroom and bathroom tablets go back
+    to full screen with the sidebar and top bar hidden. Also turns it off when Home
+    Assistant starts, because a restart loses the 15 minute countdown.
+  triggers:
+  - entity_id: input_boolean.tablet_edit_mode
+    for:
+      minutes: 15
+    id: timeout
+    to: 'on'
+    trigger: state
+  - event: start
+    id: ha_start
+    trigger: homeassistant
+  conditions:
+  - condition: state
+    entity_id: input_boolean.tablet_edit_mode
+    state: 'on'
+  actions:
+  - action: input_boolean.turn_off
+    target:
+      entity_id: input_boolean.tablet_edit_mode
+  mode: single

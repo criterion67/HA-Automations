@@ -11,7 +11,9 @@
     is never stale after a reboot. RETRY 2026-09-24: the AI call now retries once
     after 30 seconds when Gemini is overloaded (503), instead of failing outright.
     CLEAN STOP 2026-12-10: if the retry also fails, the run now stops cleanly (no
-    error logged) and the previous report stays on the card.'
+    error logged) and the previous report stays on the card. MODE RESTART 2026-12-22:
+    a Gemini call hung for over an hour after a restart and blocked later hourly runs
+    under mode single; mode restart lets each new trigger cancel a hung run.'
   triggers:
   - id: hourly
     minutes: 0
@@ -135,5 +137,4 @@
       value: '{{ report.data | trim | truncate(250, True, '''') }}'
     target:
       entity_id: input_text.ai_weather_report
-  max_exceeded: silent
-  mode: single
+  mode: restart

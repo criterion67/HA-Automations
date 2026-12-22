@@ -1,0 +1,26 @@
+- id: '1797978709292'
+  alias: Bathroom Tablet - Clock Sync Failed Alert
+  description: Sends a silent phone notice when the Linux desktop cannot correct the
+    bathroom Fire tablet's clock. Fire OS has no network time sync, so ~/tablet-maintenance/sync-bathroom-clock.sh
+    on the Linux desktop sets the clock over Wi-Fi ADB every night at 3:07 AM and
+    calls this webhook after 3 failed tries. The usual cause is a tablet restart,
+    which turns off ADB over Wi-Fi until the tablet is plugged into the Linux desktop
+    again.
+  triggers:
+  - allowed_methods:
+    - POST
+    local_only: true
+    trigger: webhook
+    webhook_id: tablet-clock-42235c4deb7a094d7734f1c1
+  conditions: []
+  actions:
+  - action: script.notify_alert
+    data:
+      channel: Quiet Notices
+      importance: low
+      message: The nightly clock fix could not reach the bathroom tablet. If it restarted,
+        plug it into the Linux desktop by USB and ask Claude to turn ADB over Wi-Fi
+        back on.
+      tag: bathroom_tablet_clock
+      title: Bathroom tablet clock not corrected
+  mode: single

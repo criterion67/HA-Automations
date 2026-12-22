@@ -1,0 +1,28 @@
+- id: '1797974329480'
+  alias: Tablets - Reload Dashboards After HA Restart
+  description: Two minutes after Home Assistant starts, reloads the page on the bedroom
+    and bathroom Kiosk Satellite tablets so custom cards (such as the Bambu Lab printer
+    cards) load properly instead of showing Configuration error. Each tablet stays
+    on the dashboard it was showing. Only reloads the page; it does not clear any
+    cache or settings. The office tablet is left out because it is out of service.
+  triggers:
+  - event: start
+    id: ha_start
+    trigger: homeassistant
+  conditions: []
+  actions:
+  - alias: Wait 2 minutes for integrations and card files to be ready
+    delay:
+      minutes: 2
+  - action: button.press
+    alias: Reload the bedroom tablet page
+    continue_on_error: true
+    note: Continues on error so an offline tablet does not block the other one.
+    target:
+      entity_id: button.bedroom_tablet_kiosk_reload_page
+  - action: button.press
+    alias: Reload the bathroom tablet page
+    continue_on_error: true
+    target:
+      entity_id: button.bathroom_tablet_kiosk_reload_page
+  mode: single

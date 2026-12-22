@@ -5804,20 +5804,14 @@
   mode: single
 - id: '1766272246009'
   alias: Christmas Lights for December 1-31 (v2)
-  description: December only. Runs the Christmas Lights ON scene 2 minutes after the
-    sun drops below 5 degrees elevation, and the Christmas Lights OFF scene at 11
-    PM. The Christmas tree is on the Office Fan plug (switch.office_fan) this season.
+  description: December only. Runs the Christmas Lights ON scene at 12 noon and the
+    Christmas Lights OFF scene at 11 PM. Changed 2026-12-22 from a dusk start (sun
+    elevation below -5 degrees for 2 minutes). The Christmas tree is on the Office
+    Fan plug (switch.office_fan) this season.
   triggers:
-  - entity_id:
-    - sun.sun
-    attribute: elevation
-    below: -5
-    id: Dusk
-    trigger: numeric_state
-    for:
-      hours: 0
-      minutes: 2
-      seconds: 0
+  - trigger: time
+    at: '12:00:00'
+    id: Noon
   - at: '23:00:00'
     id: 11pm
     trigger: time
@@ -5830,7 +5824,7 @@
   - choose:
     - conditions:
       - condition: trigger
-        id: Dusk
+        id: Noon
       sequence:
       - action: scene.turn_on
         target:
@@ -9444,7 +9438,9 @@
     is never stale after a reboot. RETRY 2026-09-24: the AI call now retries once
     after 30 seconds when Gemini is overloaded (503), instead of failing outright.
     CLEAN STOP 2026-12-10: if the retry also fails, the run now stops cleanly (no
-    error logged) and the previous report stays on the card.'
+    error logged) and the previous report stays on the card. MODE RESTART 2026-12-22:
+    a Gemini call hung for over an hour after a restart and blocked later hourly runs
+    under mode single; mode restart lets each new trigger cancel a hung run.'
   triggers:
   - id: hourly
     minutes: 0
@@ -9568,8 +9564,7 @@
       value: '{{ report.data | trim | truncate(250, True, '''') }}'
     target:
       entity_id: input_text.ai_weather_report
-  max_exceeded: silent
-  mode: single
+  mode: restart
 - id: '1786320805878'
   alias: 'Bathroom Vanity: Double Tap Full Bright with AL Override'
   description: Double tapping up on the Bathroom Light Switch marks the vanity group
@@ -15746,3 +15741,82 @@
       ''eq'', uid) | map(attribute=''name'') | list %}{% if uid and names %}{{ names[0]
       }} (HA){% elif uid %}another HA login{% elif trigger.to_state.context.parent_id
       %}an automation{% else %}the thermostat itself{% endif %}'
+- id: '1797974329480'
+  alias: Tablets - Reload Dashboards After HA Restart
+  description: Two minutes after Home Assistant starts, reloads the page on the bedroom
+    and bathroom Kiosk Satellite tablets so custom cards (such as the Bambu Lab printer
+    cards) load properly instead of showing Configuration error. Each tablet stays
+    on the dashboard it was showing. Only reloads the page; it does not clear any
+    cache or settings. The office tablet is left out because it is out of service.
+  triggers:
+  - event: start
+    id: ha_start
+    trigger: homeassistant
+  conditions: []
+  actions:
+  - alias: Wait 2 minutes for integrations and card files to be ready
+    delay:
+      minutes: 2
+  - action: button.press
+    alias: Reload the bedroom tablet page
+    continue_on_error: true
+    note: Continues on error so an offline tablet does not block the other one.
+    target:
+      entity_id: button.bedroom_tablet_kiosk_reload_page
+  - action: button.press
+    alias: Reload the bathroom tablet page
+    continue_on_error: true
+    target:
+      entity_id: button.bathroom_tablet_kiosk_reload_page
+  mode: single
+- id: '1797978709292'
+  alias: Bathroom Tablet - Clock Sync Failed Alert
+  description: Sends a silent phone notice when the Linux desktop cannot correct the
+    bathroom Fire tablet's clock. Fire OS has no network time sync, so ~/tablet-maintenance/sync-bathroom-clock.sh
+    on the Linux desktop sets the clock over Wi-Fi ADB every night at 3:07 AM and
+    calls this webhook after 3 failed tries. The usual cause is a tablet restart,
+    which turns off ADB over Wi-Fi until the tablet is plugged into the Linux desktop
+    again.
+  triggers:
+  - allowed_methods:
+    - POST
+    local_only: true
+    trigger: webhook
+    webhook_id: tablet-clock-42235c4deb7a094d7734f1c1
+  conditions: []
+  actions:
+  - action: script.notify_alert
+    data:
+      channel: Quiet Notices
+      importance: low
+      message: The nightly clock fix could not reach the bathroom tablet. If it restarted,
+        plug it into the Linux desktop by USB and ask Claude to turn ADB over Wi-Fi
+        back on.
+      tag: bathroom_tablet_clock
+      title: Bathroom tablet clock not corrected
+  mode: single
+- id: '1797980887100'
+  alias: Tablets - Edit Mode Auto Off
+  description: Turns off Tablet Edit Mode (the pencil icon on Scott's Dashboard (Tablet))
+    after it has been on for 15 minutes, so the bedroom and bathroom tablets go back
+    to full screen with the sidebar and top bar hidden. Also turns it off when Home
+    Assistant starts, because a restart loses the 15 minute countdown.
+  triggers:
+  - entity_id: input_boolean.tablet_edit_mode
+    for:
+      minutes: 15
+    id: timeout
+    to: 'on'
+    trigger: state
+  - event: start
+    id: ha_start
+    trigger: homeassistant
+  conditions:
+  - condition: state
+    entity_id: input_boolean.tablet_edit_mode
+    state: 'on'
+  actions:
+  - action: input_boolean.turn_off
+    target:
+      entity_id: input_boolean.tablet_edit_mode
+  mode: single
