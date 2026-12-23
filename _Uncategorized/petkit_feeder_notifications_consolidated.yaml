@@ -19,7 +19,13 @@
     LOW BATTERY: fires when sensor.fresh_element_solo_battery_level drops below 20%
     or the power type becomes on_battery_low; sent via script.notify_alert on Quiet
     Notices (low importance) per the notification channel policy. Mode parallel, max
-    10.'
+    10. ADDED 2026-12-22 (home-tasks #46): an alert when the feeder is offline or
+    not reporting for 10 minutes; a meal not confirmed alert when the feed count is
+    unavailable or unknown at the 7:05, 12:05 or 18:05 check, since a numeric check
+    stays silent then; and a reminder on May 1 and November 1 at 10:20 AM to change
+    the backup batteries, also added to todo.battery_replacement. The reminder exists
+    because the battery level sensor has read unknown since at least 2026-12-17, so
+    the 20 percent branch cannot be relied on.'
   triggers:
   - entity_id: binary_sensor.fresh_element_solo_feeding
     from: 'on'
@@ -58,6 +64,18 @@
     entity_id: sensor.sunroom_fresh_element_solo_power_type
     to: on_battery_low
     id: battery_low
+  - trigger: state
+    entity_id: sensor.fresh_element_solo_device_status
+    to:
+    - offline
+    - unavailable
+    - unknown
+    for:
+      minutes: 10
+    id: feeder_offline
+  - trigger: time
+    at: '10:20:00'
+    id: battery_change_check
   actions:
   - choose:
     - alias: Feeding completed
@@ -169,5 +187,61 @@
           channel: Quiet Notices
           importance: low
           icon: mdi:battery-low
+    - alias: Feeder offline for 10 minutes
+      conditions:
+      - condition: trigger
+        id: feeder_offline
+      sequence:
+      - action: script.notify_alert
+        data:
+          title: Gracie's Feeder Offline
+          message: Gracie's feeder has been offline or not reporting to Home Assistant
+            for 10 minutes. Check that it has power and Wi-Fi, and that her next meal
+            dispenses.
+          tag: gracie_feeder_offline
+          icon: mdi:lan-disconnect
+    - alias: Feed count cannot be read at a meal check
+      conditions:
+      - condition: trigger
+        id:
+        - morning_check
+        - midday_check
+        - evening_check
+      - condition: state
+        entity_id: sensor.fresh_element_solo_times_dispensed
+        state:
+        - unavailable
+        - unknown
+      sequence:
+      - action: script.notify_alert
+        data:
+          title: 'Gracie''s Feeder: Meal Not Confirmed'
+          message: Home Assistant cannot read the feed count, so it cannot tell if
+            Gracie's meal dispensed. Check her bowl.
+          tag: gracie_feeder_unconfirmed
+          icon: mdi:help-circle
+    - alias: Change the feeder batteries every 6 months, May 1 and November 1
+      conditions:
+      - condition: trigger
+        id: battery_change_check
+      - condition: template
+        value_template: '{{ now().day == 1 and now().month in [5, 11] }}'
+        note: Template is intentional. There is no native day of month condition.
+          Six months counted from the fresh batteries installed 2026-10-30.
+      sequence:
+      - action: todo.add_item
+        target:
+          entity_id: todo.battery_replacement
+        data:
+          item: Change the 5 AAA batteries in Gracie's feeder
+      - action: script.notify_alert
+        data:
+          title: Change Gracie's Feeder Batteries
+          message: It has been 6 months. Change the 5 AAA backup batteries in Gracie's
+            feeder. It is on your Battery Replacement list.
+          tag: gracie_feeder_battery_change
+          channel: Quiet Notices
+          importance: low
+          icon: mdi:battery-sync
   max: 10
   mode: parallel

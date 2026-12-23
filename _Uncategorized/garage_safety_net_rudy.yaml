@@ -76,7 +76,18 @@
     a Min/Max (mean) helper of Crate 1 (sensor.temp_sensor_rudys_crate, Aqara ZHA)
     and Crate 2 (sensor.hvac_test_sensor_2_temperature, Govee H5105 beside the crate).
     The two tracked within about 0.3 F once settled. Crate 2 was added to heat_gear_unavailable
-    so either sensor dropping out in heat mode alerts.'
+    so either sensor dropping out in heat mode alerts.
+
+
+    CRATE HEAT CUTOFF 2026-12-22: after a battery change, Crate 2 briefly reported
+    a false 32 F, the averaged reading fell and the heater ran 20 minutes, taking
+    the crate to about 87 F while the garage sensor stayed at 72 F. Three fixes: sensor.rudy_s_crate_temperature
+    now uses the warmer sensor (max, was mean), the 10 minute minimum run time was
+    removed from Rudy''s Heater, and either crate sensor above 80 F for 1 minute now
+    cuts switch.garage_heater and alarms Scott (alarm_stream). The cutoff acts in
+    heat mode, or in any mode if the heater plug is on, so summer heat does not trip
+    it. The thermostat itself stays in heat, so heating resumes normally once the
+    crate cools.'
   triggers:
   - above: 82
     entity_id: sensor.temp_sensor_garage
@@ -151,6 +162,13 @@
     - unavailable
     - unknown
     trigger: state
+  - trigger: numeric_state
+    entity_id:
+    - sensor.temp_sensor_rudys_crate
+    - sensor.hvac_test_sensor_2_temperature
+    above: 80
+    for: 00:01:00
+    id: crate_hot
   conditions: []
   actions:
   - choose:
@@ -392,5 +410,38 @@
           channel: Garage Safety
           importance: high
           icon: mdi:radiator-off
+    - alias: Either crate sensor above 80 F for 1 minute, cut the heater
+      conditions:
+      - condition: trigger
+        id: crate_hot
+      - condition: or
+        conditions:
+        - condition: state
+          entity_id: input_boolean.garage_heat_cool_mode
+          state: 'off'
+        - condition: state
+          entity_id: switch.garage_heater
+          state: 'on'
+      sequence:
+      - action: switch.turn_off
+        alias: Cut power to the heater
+        target:
+          entity_id: switch.garage_heater
+        continue_on_error: true
+      - alias: Give the plug up to 10 seconds to report off
+        wait_template: '{{ is_state(''switch.garage_heater'', ''off'') }}'
+        timeout: 00:00:10
+        continue_on_timeout: true
+      - action: script.notify_alert
+        alias: Alarm Scott
+        data:
+          title: RUDY'S CRATE TOO HOT
+          message: Crate 1 is {{ states('sensor.temp_sensor_rudys_crate') }} F, Crate
+            2 is {{ states('sensor.hvac_test_sensor_2_temperature') }} F. {{ 'The
+            heater plug is off.' if is_state('switch.garage_heater', 'off') else 'THE
+            HEATER PLUG DID NOT CONFIRM OFF. Unplug it now.' }} Check on Rudy.
+          tag: rudy_crate_hot
+          channel: alarm_stream
+          icon: mdi:dog-side-off
   max: 10
   mode: parallel

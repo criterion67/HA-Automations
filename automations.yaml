@@ -182,34 +182,6 @@
           entity_id: light.bedroom_bedside_lamps_group
   max_exceeded: silent
   mode: restart
-- id: '1703350668667'
-  alias: Garage Lights on when Garage door opened
-  description: Garage lights will turn on when garage door is opened between sunset
-    and sunrise for 10 minutes and then turn off. Automation will not run again for
-    1 hour after lights are turned off.
-  triggers:
-  - entity_id: binary_sensor.garage_door_position
-    from: 'off'
-    to: 'on'
-    trigger: state
-  conditions:
-  - condition: sun
-    after: sunset
-    before: sunrise
-  actions:
-  - type: turn_on
-    device_id: f8945c1e725c6f410df8f5fae24cdaca
-    entity_id: 13270152e75dd8c361d8071479b02484
-    domain: switch
-  - delay:
-      minutes: 10
-  - type: turn_off
-    device_id: f8945c1e725c6f410df8f5fae24cdaca
-    entity_id: 13270152e75dd8c361d8071479b02484
-    domain: switch
-  - delay:
-      hours: 1
-  mode: single
 - id: '1704933466218'
   alias: 'Sunroom Lights: Lamp - on/off'
   description: When ceiling light wall switch is turned on or off, sunroom lamp will
@@ -3396,49 +3368,6 @@
               data:
                 option: UniFi Blue
               action: select.select_option
-  mode: single
-- id: '1758650148017'
-  alias: Office- Ceiling Light Presence Control V2
-  description: Turns ceiling light on with presence, turns it off after 5 min of no
-    presence, and resets manual override.
-  triggers:
-  - trigger: state
-    entity_id: binary_sensor.office_presence_radar_target
-    to: 'on'
-    id: detected
-  - trigger: state
-    entity_id: binary_sensor.office_presence_radar_target
-    to: 'off'
-    for: 00:05:00
-    id: cleared
-  conditions: []
-  actions:
-  - choose:
-    - conditions:
-      - condition: trigger
-        id: detected
-      - condition: state
-        entity_id: input_boolean.office_ceiling_presence_enabled
-        state: 'on'
-      sequence:
-      - action: switch.turn_on
-        target:
-          entity_id: switch.office_ceiling_light
-    - conditions:
-      - condition: trigger
-        id: cleared
-      sequence:
-      - if:
-        - condition: state
-          entity_id: switch.office_ceiling_light
-          state: 'on'
-        then:
-        - action: switch.turn_off
-          target:
-            entity_id: switch.office_ceiling_light
-      - action: input_boolean.turn_on
-        target:
-          entity_id: input_boolean.office_ceiling_presence_enabled
   mode: single
 - id: '1758738295864'
   alias: Ego Battery Notification Actions (Combined)
@@ -8667,109 +8596,6 @@
           flash: short
         action: light.turn_on
   mode: single
-- id: '1777613776997'
-  alias: V2.2 Garage Presence Lighting Control
-  description: Controls garage ceiling lights and workbench light based on presence
-    and PIR motion detection. Replaces V2.1 (disabled, preserved for rollback). Ceiling
-    lights turn on when garage_presence_target_count > 0, and turn off after 60 seconds
-    of no presence UNLESS input_boolean.workbench_occupied is on (meaning the workbench
-    PIR sensor still detects activity). Workbench light (switch.workbench_light) turns
-    on when binary_sensor.pir_ms_1_occupancy detects motion and turns off 5 minutes
-    after motion clears; it also sets/clears input_boolean.workbench_occupied to prevent
-    the ceiling lights from shutting off while someone is at the workbench. Night-time
-    block (11:00pm-6:00am) applies to ceiling lights only, bypassed by input_boolean.garage_light_time_override.
-    Time override resets at 6:00am daily. Manual override (input_boolean.garage_presence_override)
-    bypasses the entire automation.
-  triggers:
-  - entity_id: sensor.garage_presence_target_count
-    above: 0
-    id: presence_detected
-    platform: numeric_state
-  - entity_id: sensor.garage_presence_target_count
-    below: 1
-    for:
-      seconds: 60
-    id: no_presence
-    platform: numeric_state
-  - entity_id: binary_sensor.pir_ms_1_occupancy
-    to: 'on'
-    id: workbench_motion_on
-    platform: state
-  - entity_id: binary_sensor.pir_ms_1_occupancy
-    to: 'off'
-    for:
-      minutes: 5
-    id: workbench_motion_off
-    platform: state
-  - at: 06:00:00
-    id: reset_override
-    platform: time
-  conditions:
-  - condition: state
-    entity_id: input_boolean.garage_presence_override
-    state: 'off'
-  actions:
-  - choose:
-    - conditions:
-      - condition: trigger
-        id: presence_detected
-      - condition: state
-        entity_id: switch.garage_lights
-        state: 'off'
-      - condition: or
-        conditions:
-        - condition: not
-          conditions:
-          - condition: time
-            after: '23:00:00'
-          - condition: time
-            before: 06:00:00
-        - condition: state
-          entity_id: input_boolean.garage_light_time_override
-          state: 'on'
-      sequence:
-      - target:
-          entity_id: switch.garage_lights
-        action: switch.turn_on
-    - conditions:
-      - condition: trigger
-        id: no_presence
-      - condition: state
-        entity_id: input_boolean.workbench_occupied
-        state: 'off'
-      sequence:
-      - target:
-          entity_id: switch.garage_lights
-        action: switch.turn_off
-    - conditions:
-      - condition: trigger
-        id: workbench_motion_on
-      sequence:
-      - target:
-          entity_id: input_boolean.workbench_occupied
-        action: input_boolean.turn_on
-      - target:
-          entity_id: switch.workbench_light
-        action: switch.turn_on
-    - conditions:
-      - condition: trigger
-        id: workbench_motion_off
-      sequence:
-      - target:
-          entity_id: input_boolean.workbench_occupied
-        action: input_boolean.turn_off
-      - target:
-          entity_id: switch.workbench_light
-        action: switch.turn_off
-    - conditions:
-      - condition: trigger
-        id: reset_override
-      sequence:
-      - target:
-          entity_id: input_boolean.garage_light_time_override
-        action: input_boolean.turn_off
-  mode: parallel
-  max: 10
 - id: '1777644946284'
   alias: Living Room TV - Turn Off When Bill Leaves
   description: 'When Bill has been away from home for 10 minutes, turn off the Living
@@ -9814,6 +9640,15 @@
       - condition: trigger
         id: mower_error
       sequence:
+      - alias: Wait up to 5 seconds for the real error text
+        wait_template: '{{ states(''sensor.jason_momower_error'') | lower not in [''none'',
+          ''unknown'', ''unavailable'', ''''] }}'
+        timeout:
+          seconds: 5
+        continue_on_timeout: true
+        note: Added 2026-12-22. The error flag can turn on before sensor.jason_momower_error
+          updates, so the announcement said the error is none. Moves on as soon as
+          the text arrives, and after 5 seconds regardless.
       - alias: Speak the error aloud, daytime only
         note: Added 2026-08-14. Time gated because this first stage fires on ANY error,
           including transient ones like the 2026-08-14 Path blocked that cleared itself
@@ -12834,7 +12669,13 @@
     LOW BATTERY: fires when sensor.fresh_element_solo_battery_level drops below 20%
     or the power type becomes on_battery_low; sent via script.notify_alert on Quiet
     Notices (low importance) per the notification channel policy. Mode parallel, max
-    10.'
+    10. ADDED 2026-12-22 (home-tasks #46): an alert when the feeder is offline or
+    not reporting for 10 minutes; a meal not confirmed alert when the feed count is
+    unavailable or unknown at the 7:05, 12:05 or 18:05 check, since a numeric check
+    stays silent then; and a reminder on May 1 and November 1 at 10:20 AM to change
+    the backup batteries, also added to todo.battery_replacement. The reminder exists
+    because the battery level sensor has read unknown since at least 2026-12-17, so
+    the 20 percent branch cannot be relied on.'
   triggers:
   - entity_id: binary_sensor.fresh_element_solo_feeding
     from: 'on'
@@ -12873,6 +12714,18 @@
     entity_id: sensor.sunroom_fresh_element_solo_power_type
     to: on_battery_low
     id: battery_low
+  - trigger: state
+    entity_id: sensor.fresh_element_solo_device_status
+    to:
+    - offline
+    - unavailable
+    - unknown
+    for:
+      minutes: 10
+    id: feeder_offline
+  - trigger: time
+    at: '10:20:00'
+    id: battery_change_check
   actions:
   - choose:
     - alias: Feeding completed
@@ -12984,6 +12837,62 @@
           channel: Quiet Notices
           importance: low
           icon: mdi:battery-low
+    - alias: Feeder offline for 10 minutes
+      conditions:
+      - condition: trigger
+        id: feeder_offline
+      sequence:
+      - action: script.notify_alert
+        data:
+          title: Gracie's Feeder Offline
+          message: Gracie's feeder has been offline or not reporting to Home Assistant
+            for 10 minutes. Check that it has power and Wi-Fi, and that her next meal
+            dispenses.
+          tag: gracie_feeder_offline
+          icon: mdi:lan-disconnect
+    - alias: Feed count cannot be read at a meal check
+      conditions:
+      - condition: trigger
+        id:
+        - morning_check
+        - midday_check
+        - evening_check
+      - condition: state
+        entity_id: sensor.fresh_element_solo_times_dispensed
+        state:
+        - unavailable
+        - unknown
+      sequence:
+      - action: script.notify_alert
+        data:
+          title: 'Gracie''s Feeder: Meal Not Confirmed'
+          message: Home Assistant cannot read the feed count, so it cannot tell if
+            Gracie's meal dispensed. Check her bowl.
+          tag: gracie_feeder_unconfirmed
+          icon: mdi:help-circle
+    - alias: Change the feeder batteries every 6 months, May 1 and November 1
+      conditions:
+      - condition: trigger
+        id: battery_change_check
+      - condition: template
+        value_template: '{{ now().day == 1 and now().month in [5, 11] }}'
+        note: Template is intentional. There is no native day of month condition.
+          Six months counted from the fresh batteries installed 2026-10-30.
+      sequence:
+      - action: todo.add_item
+        target:
+          entity_id: todo.battery_replacement
+        data:
+          item: Change the 5 AAA batteries in Gracie's feeder
+      - action: script.notify_alert
+        data:
+          title: Change Gracie's Feeder Batteries
+          message: It has been 6 months. Change the 5 AAA backup batteries in Gracie's
+            feeder. It is on your Battery Replacement list.
+          tag: gracie_feeder_battery_change
+          channel: Quiet Notices
+          importance: low
+          icon: mdi:battery-sync
   max: 10
   mode: parallel
 - id: mower_outbound_door_close
@@ -14153,7 +14062,18 @@
     a Min/Max (mean) helper of Crate 1 (sensor.temp_sensor_rudys_crate, Aqara ZHA)
     and Crate 2 (sensor.hvac_test_sensor_2_temperature, Govee H5105 beside the crate).
     The two tracked within about 0.3 F once settled. Crate 2 was added to heat_gear_unavailable
-    so either sensor dropping out in heat mode alerts.'
+    so either sensor dropping out in heat mode alerts.
+
+
+    CRATE HEAT CUTOFF 2026-12-22: after a battery change, Crate 2 briefly reported
+    a false 32 F, the averaged reading fell and the heater ran 20 minutes, taking
+    the crate to about 87 F while the garage sensor stayed at 72 F. Three fixes: sensor.rudy_s_crate_temperature
+    now uses the warmer sensor (max, was mean), the 10 minute minimum run time was
+    removed from Rudy''s Heater, and either crate sensor above 80 F for 1 minute now
+    cuts switch.garage_heater and alarms Scott (alarm_stream). The cutoff acts in
+    heat mode, or in any mode if the heater plug is on, so summer heat does not trip
+    it. The thermostat itself stays in heat, so heating resumes normally once the
+    crate cools.'
   triggers:
   - above: 82
     entity_id: sensor.temp_sensor_garage
@@ -14228,6 +14148,13 @@
     - unavailable
     - unknown
     trigger: state
+  - trigger: numeric_state
+    entity_id:
+    - sensor.temp_sensor_rudys_crate
+    - sensor.hvac_test_sensor_2_temperature
+    above: 80
+    for: 00:01:00
+    id: crate_hot
   conditions: []
   actions:
   - choose:
@@ -14469,6 +14396,39 @@
           channel: Garage Safety
           importance: high
           icon: mdi:radiator-off
+    - alias: Either crate sensor above 80 F for 1 minute, cut the heater
+      conditions:
+      - condition: trigger
+        id: crate_hot
+      - condition: or
+        conditions:
+        - condition: state
+          entity_id: input_boolean.garage_heat_cool_mode
+          state: 'off'
+        - condition: state
+          entity_id: switch.garage_heater
+          state: 'on'
+      sequence:
+      - action: switch.turn_off
+        alias: Cut power to the heater
+        target:
+          entity_id: switch.garage_heater
+        continue_on_error: true
+      - alias: Give the plug up to 10 seconds to report off
+        wait_template: '{{ is_state(''switch.garage_heater'', ''off'') }}'
+        timeout: 00:00:10
+        continue_on_timeout: true
+      - action: script.notify_alert
+        alias: Alarm Scott
+        data:
+          title: RUDY'S CRATE TOO HOT
+          message: Crate 1 is {{ states('sensor.temp_sensor_rudys_crate') }} F, Crate
+            2 is {{ states('sensor.hvac_test_sensor_2_temperature') }} F. {{ 'The
+            heater plug is off.' if is_state('switch.garage_heater', 'off') else 'THE
+            HEATER PLUG DID NOT CONFIRM OFF. Unplug it now.' }} Check on Rudy.
+          tag: rudy_crate_hot
+          channel: alarm_stream
+          icon: mdi:dog-side-off
   max: 10
   mode: parallel
 - id: '1789438222294'

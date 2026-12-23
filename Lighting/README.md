@@ -1,6 +1,6 @@
 # Lighting
 
-19 automation(s) in this category.
+18 automation(s) in this category.
 
 | Automation | Description |
 |---|---|
@@ -17,7 +17,6 @@ NOTIFY WRAPPER 2026-09-22: every direct notify.mobile_app_* call was replaced by
 
 STARTUP CATCH-UP 2026-09-24: if Home Assistant starts between 11 PM and 5 AM, the 11 PM Lights-Off scene runs again one minute after startup, with the same verification and retry notification. Outside that window the startup trigger stops immediately. |
 | Garage Light Override Control | Manages override mode and direct light control. Single press: enables input_boolean.garage_presence_override and turns on ceiling lights. Double press or physical switch off: disables override, turns off ceiling lights, turns off workbench light (switch.workbench_light), and clears input_boolean.workbench_occupied. |
-| Garage Lights on when Garage door opened | Garage lights will turn on when garage door is opened between sunset and sunrise for 10 minutes and then turn off. Automation will not run again for 1 hour after lights are turned off. |
 | Hall Bath Presence Lighting Control v2 | Lighting control based on presence with day and night split. |
 | Light Control: Bedroom Inovelli switch | Multi-tap actions for the bedroom Inovelli switch. Single-tap on/off/dim is now handled by a native Zigbee group binding (switch -> Bedroom Downlights group), not by this automation. Double tap: bedside lamps. Triple tap: all bedroom lights (light domain only, area-scoped, deliberately excludes switches/smart plugs). |
 | Light Control: Bill's Desk |  |
