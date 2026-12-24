@@ -1112,16 +1112,29 @@
     action: script.notify_alert
 - id: '1733063216337'
   alias: Govee2MQTT restart
-  description: ''
+  description: Restarts the Govee to MQTT Bridge app 10 minutes before sunset each
+    day, and 2 minutes after every Home Assistant start. The start trigger is there
+    because the Govee entities sometimes stay unavailable after a Home Assistant restart
+    until the bridge is restarted.
   triggers:
   - event: sunset
+    id: before_sunset
     offset: -00:10:00
     trigger: sun
+  - event: start
+    id: ha_start
+    trigger: homeassistant
   conditions: []
   actions:
-  - data:
+  - if:
+    - condition: trigger
+      id: ha_start
+    then:
+    - delay:
+        minutes: 2
+  - action: hassio.addon_restart
+    data:
       addon: b9845f46_govee2mqtt
-    action: hassio.addon_restart
   mode: single
 - id: '1742245066704'
   alias: Laundry Room Presence  Lighting Control
@@ -4715,7 +4728,8 @@
 - id: '1763347794930'
   alias: Apollo Sensor Self Heal
   description: Monitors all Apollo devices and reloads their config entry if offline
-    for 5 minutes.
+    for 5 minutes. Each branch reloads its sensor by config entry_id (changed 2026-12-23
+    from an entity target, which HA deprecated and removes in 2027.4).
   triggers:
   - entity_id: binary_sensor.apollo_msr_2_f58a4c_online
     to:
@@ -4767,43 +4781,43 @@
         id: Bathroom
       sequence:
       - action: homeassistant.reload_config_entry
-        target:
-          entity_id: binary_sensor.apollo_msr_2_f58a4c_online
+        data:
+          entry_id: 01KRSKMDC1CP1TG9RE5C4YMXCY
     - conditions:
       - condition: trigger
         id: Laundry
       sequence:
       - action: homeassistant.reload_config_entry
-        target:
-          entity_id: binary_sensor.laundry_room_presence_online
+        data:
+          entry_id: 01KRSKGGBXMTE8H474HKS1P0HF
     - conditions:
       - condition: trigger
         id: Garage
       sequence:
       - action: homeassistant.reload_config_entry
-        target:
-          entity_id: binary_sensor.apollo_mtr_1_cc063c_online
+        data:
+          entry_id: 01KD1KTR4X51V509KXH46WFDRY
     - conditions:
       - condition: trigger
         id: HallBath
       sequence:
       - action: homeassistant.reload_config_entry
-        target:
-          entity_id: binary_sensor.apollo_msr_2_f58628_online
+        data:
+          entry_id: 01KD1H1SXJK8R7SEJDFCQWC0CD
     - conditions:
       - condition: trigger
         id: Office
       sequence:
       - action: homeassistant.reload_config_entry
-        target:
-          entity_id: binary_sensor.apollo_msr_2_f736b0_online
+        data:
+          entry_id: 01JP5V6TKBBHEQC1C6YC676YHR
     - conditions:
       - condition: trigger
         id: AIR1
       sequence:
       - action: homeassistant.reload_config_entry
-        target:
-          entity_id: binary_sensor.apollo_air_1_3e9fe4_online
+        data:
+          entry_id: 01KD3NCRS410023YMQFY7DP4DQ
   mode: parallel
 - id: '1763771518580'
   alias: Garage Door position change notifications v2
