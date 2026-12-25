@@ -1095,7 +1095,14 @@
     same message, title, tag, channel, importance, priority, ttl, actions, sticky,
     persistent, color, image, url and icon values, and target set to watch or bill
     where the call went to those devices. Delivery behavior is unchanged; channel
-    and importance policy now lives in the shared scripts.'
+    and importance policy now lives in the shared scripts.
+
+
+    WRINKLE CARE 2026-12-24: the push now says when Wrinkle Care is tumbling and adds
+    a Turn Off button, handled by the Laundry Wrinkle Care automation. It replaces
+    the almost done push through a shared tag. A condition ignores a finish after
+    under 60 seconds of running, because stopping Wrinkle Care makes the washer briefly
+    report Running and then Cycle Complete again.'
   triggers:
   - trigger: state
     entity_id: sensor.ge_ultrafast_combo_state
@@ -1105,10 +1112,23 @@
     - unknown
     note: ESPHome GE Ultrafast Combo reports Cycle Complete when the load finishes
       (seen Oct 18 2026 at 9:45 PM).
-  conditions: []
+  conditions:
+  - condition: template
+    value_template: '{{ trigger.platform != ''state'' or trigger.from_state is none
+      or (trigger.to_state.last_changed - trigger.from_state.last_changed).total_seconds()
+      > 60 }}'
+    note: Template is intentional. Ignores the false finish about 3 seconds after
+      Wrinkle Care tumbling is stopped. No native condition compares the two times.
   actions:
   - data:
-      message: Laundry is done! Please check your clothes.
+      title: Laundry is done
+      message: '{{ ''Wrinkle Care is tumbling your clothes for up to 8 hours. Tap
+        Turn Off to stop it and unlock the door.'' if is_state(''switch.ge_ultrafast_combo_anti_wrinkle'',
+        ''on'') else ''Please check your clothes.'' }}'
+      tag: laundry_wrinkle_care
+      icon: mdi:washing-machine
+      actions: '{{ [{''action'': ''LAUNDRY_WRINKLE_CARE_OFF'', ''title'': ''Turn Off''}]
+        if is_state(''switch.ge_ultrafast_combo_anti_wrinkle'', ''on'') else [] }}'
     action: script.notify_alert
 - id: '1733063216337'
   alias: Govee2MQTT restart
@@ -2415,7 +2435,13 @@
     Cool Down to Cooldown. Trigger IDs are unchanged so the choose branches still
     match. Every trigger ignores changes coming from unavailable or unknown, so an
     ESPHome reconnect mid cycle does not repeat an announcement. The Off trigger stays
-    disabled; ESPHome has not been seen reporting Off.'
+    disabled; ESPHome has not been seen reporting Off.
+
+
+    WRINKLE CARE 2026-12-24: stopping Wrinkle Care makes the washer report Running
+    for about 3 seconds and then Cycle Complete again. The On trigger ignores changes
+    from Cycle Complete and a condition ignores a finish after under 60 seconds of
+    running, so neither is announced as a load.'
   triggers:
   - entity_id: sensor.ge_ultrafast_combo_state
     to: Running
@@ -2424,6 +2450,9 @@
     not_from:
     - unavailable
     - unknown
+    - Cycle Complete
+    note: Cycle Complete is excluded because the washer briefly reports Running when
+      Wrinkle Care tumbling is stopped.
   - entity_id: sensor.ge_ultrafast_combo_sub_cycle
     to: Load Size Detection
     id: Load Size Detection
@@ -2495,7 +2524,14 @@
     not_from:
     - unavailable
     - unknown
-  conditions: []
+  conditions:
+  - condition: template
+    value_template: '{{ trigger.id != ''Finished'' or trigger.from_state is none or
+      (trigger.to_state.last_changed - trigger.from_state.last_changed).total_seconds()
+      > 60 }}'
+    note: Template is intentional. Ignores the false finish about 3 seconds after
+      Wrinkle Care tumbling is stopped. A real load runs far longer than 60 seconds,
+      and no native condition compares the two times.
   actions:
   - action: scene.create
     data:
@@ -6782,6 +6818,10 @@
           media_content_type: provider
           metadata: {}
       action: media_player.play_media
+      continue_on_error: true
+      note: continue_on_error lets the retry and TV light restore still run if this
+        first Cast announcement times out (added 2026-12-24 after the 7:00 AM run
+        failed).
     - if:
       - condition: template
         value_template: '{{ not tv_lights_were_on }}'
@@ -15794,3 +15834,151 @@
     target:
       entity_id: input_boolean.tablet_edit_mode
   mode: single
+- id: '1798153293123'
+  alias: Laundry Wrinkle Care
+  description: Keeps forgotten laundry fresh in the GE Ultrafast Combo washer/dryer.
+    Turns on Wrinkle Care (switch.ge_ultrafast_combo_anti_wrinkle) shortly after every
+    load starts, then sends an almost finished push to the Pixel with Turn On and
+    Turn Off buttons. If the push is ignored, Wrinkle Care stays on and the washer
+    tumbles the clothes without heat for up to 8 hours. Resuming a paused load does
+    not turn it back on, so a manual Turn Off sticks. Created 2026-12-24. The finished
+    push is sent by Laundry Finish Time Notification, and its Turn Off button is handled
+    here. Turning Wrinkle Care off while it is tumbling stops the washer and unlocks
+    the door within about 3 seconds.
+  triggers:
+  - entity_id: sensor.ge_ultrafast_combo_state
+    from:
+    - Idle
+    - Standby
+    - Delayed Start
+    id: load_started
+    note: Paused is left out so resuming a load does not undo a manual Turn Off. Cycle
+      Complete is left out because the washer briefly reports Running when Wrinkle
+      Care tumbling is stopped.
+    to: Running
+    trigger: state
+  - entity_id: sensor.ge_ultrafast_combo_sub_cycle
+    id: almost_done
+    not_from:
+    - unavailable
+    - unknown
+    note: The last 5 completed loads entered Cooldown 10 to 21 minutes before finishing.
+      Time remaining alone is unreliable because it can stall during drying.
+    to: Cooldown
+    trigger: state
+  - below: 10
+    entity_id: sensor.ge_ultrafast_combo_time_remaining
+    id: almost_done_wash_only
+    note: For wash only loads, which may have no Cooldown.
+    trigger: numeric_state
+  - event_data:
+      action: LAUNDRY_WRINKLE_CARE_ON
+    event_type: mobile_app_notification_action
+    id: button_on
+    trigger: event
+  - event_data:
+      action: LAUNDRY_WRINKLE_CARE_OFF
+    event_type: mobile_app_notification_action
+    id: button_off
+    trigger: event
+  conditions: []
+  actions:
+  - choose:
+    - alias: 'Load started: turn on Wrinkle Care'
+      conditions:
+      - condition: trigger
+        id: load_started
+      sequence:
+      - delay:
+          seconds: 10
+        note: The washer was confirmed to accept the change about 9 seconds after
+          a load started.
+      - condition: state
+        entity_id: sensor.ge_ultrafast_combo_state
+        state: Running
+      - action: switch.turn_on
+        target:
+          entity_id: switch.ge_ultrafast_combo_anti_wrinkle
+    - alias: 'Almost finished: send push with buttons'
+      conditions:
+      - condition: state
+        entity_id: sensor.ge_ultrafast_combo_state
+        state: Running
+      - condition: or
+        conditions:
+        - condition: trigger
+          id: almost_done
+        - condition: and
+          conditions:
+          - condition: trigger
+            id: almost_done_wash_only
+          - condition: state
+            entity_id: sensor.ge_ultrafast_combo_sub_cycle
+            note: Under 10 minutes left while still in a wash stage means no drying
+              is coming.
+            state:
+            - Wash
+            - Rinse
+            - Drain
+            - Spin
+      sequence:
+      - action: script.notify_alert
+        data:
+          actions:
+          - action: LAUNDRY_WRINKLE_CARE_ON
+            title: Turn On
+          - action: LAUNDRY_WRINKLE_CARE_OFF
+            title: Turn Off
+          icon: mdi:washing-machine
+          message: '{{ ''Wrinkle Care is on. Your clothes will keep tumbling until
+            you take them out, for up to 8 hours.'' if is_state(''switch.ge_ultrafast_combo_anti_wrinkle'',
+            ''on'') else ''Wrinkle Care is off. Turn it on if you will not be there
+            to unload.'' }}'
+          tag: laundry_wrinkle_care
+          title: Laundry is almost done
+    - alias: 'Button tapped: change Wrinkle Care and confirm'
+      conditions:
+      - condition: trigger
+        id:
+        - button_on
+        - button_off
+      sequence:
+      - variables:
+          wanted: '{{ ''on'' if trigger.id == ''button_on'' else ''off'' }}'
+      - else:
+        - action: switch.turn_off
+          target:
+            entity_id: switch.ge_ultrafast_combo_anti_wrinkle
+        if:
+        - condition: trigger
+          id: button_on
+        then:
+        - action: switch.turn_on
+          target:
+            entity_id: switch.ge_ultrafast_combo_anti_wrinkle
+      - delay:
+          seconds: 5
+        note: Gives the washer time to report back, so the confirmation shows what
+          it actually did.
+      - action: script.notify_alert
+        data:
+          icon: mdi:washing-machine
+          message: '{% if not is_state(''switch.ge_ultrafast_combo_anti_wrinkle'',
+            wanted) %}The washer did not change Wrinkle Care. Check it at the machine.{%
+            elif wanted == ''off'' and is_state(''sensor.ge_ultrafast_combo_state'',
+            ''Cycle Complete'') and is_state(''binary_sensor.ge_ultrafast_combo_lock'',
+            ''on'') %}Wrinkle Care is off. The washer has stopped and the door is
+            unlocked.{% else %}Wrinkle Care is now {{ wanted }}.{% endif %}'
+          tag: laundry_wrinkle_care
+          title: Laundry
+          actions: '{{ [{''action'': ''LAUNDRY_WRINKLE_CARE_OFF'', ''title'': ''Turn
+            Off''}] if is_state(''switch.ge_ultrafast_combo_anti_wrinkle'', ''on'')
+            else [{''action'': ''LAUNDRY_WRINKLE_CARE_ON'', ''title'': ''Turn On''}]
+            if is_state(''sensor.ge_ultrafast_combo_state'', ''Running'') else []
+            }}'
+        note: Replaces the earlier push and offers the opposite choice while the load
+          is running. Turn On is left out once the load has finished, because GE says
+          Wrinkle Care cannot be restarted then. The lock sensor reads on when the
+          door is unlocked.
+  max: 10
+  mode: parallel

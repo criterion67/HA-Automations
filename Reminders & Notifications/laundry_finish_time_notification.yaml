@@ -15,7 +15,14 @@
     same message, title, tag, channel, importance, priority, ttl, actions, sticky,
     persistent, color, image, url and icon values, and target set to watch or bill
     where the call went to those devices. Delivery behavior is unchanged; channel
-    and importance policy now lives in the shared scripts.'
+    and importance policy now lives in the shared scripts.
+
+
+    WRINKLE CARE 2026-12-24: the push now says when Wrinkle Care is tumbling and adds
+    a Turn Off button, handled by the Laundry Wrinkle Care automation. It replaces
+    the almost done push through a shared tag. A condition ignores a finish after
+    under 60 seconds of running, because stopping Wrinkle Care makes the washer briefly
+    report Running and then Cycle Complete again.'
   triggers:
   - trigger: state
     entity_id: sensor.ge_ultrafast_combo_state
@@ -25,8 +32,21 @@
     - unknown
     note: ESPHome GE Ultrafast Combo reports Cycle Complete when the load finishes
       (seen Oct 18 2026 at 9:45 PM).
-  conditions: []
+  conditions:
+  - condition: template
+    value_template: '{{ trigger.platform != ''state'' or trigger.from_state is none
+      or (trigger.to_state.last_changed - trigger.from_state.last_changed).total_seconds()
+      > 60 }}'
+    note: Template is intentional. Ignores the false finish about 3 seconds after
+      Wrinkle Care tumbling is stopped. No native condition compares the two times.
   actions:
   - data:
-      message: Laundry is done! Please check your clothes.
+      title: Laundry is done
+      message: '{{ ''Wrinkle Care is tumbling your clothes for up to 8 hours. Tap
+        Turn Off to stop it and unlock the door.'' if is_state(''switch.ge_ultrafast_combo_anti_wrinkle'',
+        ''on'') else ''Please check your clothes.'' }}'
+      tag: laundry_wrinkle_care
+      icon: mdi:washing-machine
+      actions: '{{ [{''action'': ''LAUNDRY_WRINKLE_CARE_OFF'', ''title'': ''Turn Off''}]
+        if is_state(''switch.ge_ultrafast_combo_anti_wrinkle'', ''on'') else [] }}'
     action: script.notify_alert

@@ -1,6 +1,6 @@
 # _Uncategorized
 
-60 automation(s) in this category.
+61 automation(s) in this category.
 
 | Automation | Description |
 |---|---|
@@ -139,6 +139,7 @@ NOTIFY WRAPPER 2026-09-22: every direct notify.mobile_app_* call was replaced by
 FRIDGE WIFI WATCH 2026-12-03: the LG WiFi module was plugged back in because the ice maker stopped working without it. The fridge is already blocked from the internet by the UniFi rule Block Internet - Restricted Devices, but a firewall cannot stop it from joining an outside open network. Trigger fridge_left_wifi fires when device_tracker.lg_smart_fridge2_open (UniFi tracker, MAC 44:27:45:c7:f1:62) changes from home to not_home, so Scott knows right away if the fridge leaves Krypton IoT. UniFi already waits its own detection time before reporting not_home, so no extra delay is added.
 
 DOOR LEFT OPEN 2026-12-12: the fridge's built in door alarm no longer sounds (Scott removed its speaker in Oct 2026 because it beeped nonstop while the WiFi module and another harness were unplugged), so the door contacts take over. Triggers fridge_door_open and freezer_drawer_open fire when binary_sensor.fridge_door_contact or binary_sensor.freezer_drawer_contact has been open for 5 minutes and push a high priority alert tagged fridge_door_open or freezer_drawer_open. Triggers fridge_door_closed and freezer_drawer_closed (to off only, so a close that passes through unavailable is not missed) clear that tag, but only when the previous state was on for at least 5 minutes, so ordinary short openings send nothing to the phone. |
+| Laundry Wrinkle Care | Keeps forgotten laundry fresh in the GE Ultrafast Combo washer/dryer. Turns on Wrinkle Care (switch.ge_ultrafast_combo_anti_wrinkle) shortly after every load starts, then sends an almost finished push to the Pixel with Turn On and Turn Off buttons. If the push is ignored, Wrinkle Care stays on and the washer tumbles the clothes without heat for up to 8 hours. Resuming a paused load does not turn it back on, so a manual Turn Off sticks. Created 2026-12-24. The finished push is sent by Laundry Finish Time Notification, and its Turn Off button is handled here. Turning Wrinkle Care off while it is tumbling stops the washer and unlocks the door within about 3 seconds. |
 | LCM: Calendar PIN Setter - Slot 4 | Extracts a 4-digit PIN from calendar event description and sets it on Slot 4. Clears PIN when event ends. |
 | LibreLink - Sensor Expiration Notification | Sends mobile notifications and TTS announcements at 24 hours, 1 hour, and at the moment of Libre 3 sensor expiration. TTS is directed to the Bedroom Speaker Group.
 

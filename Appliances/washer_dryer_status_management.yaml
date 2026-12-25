@@ -14,7 +14,13 @@
     Cool Down to Cooldown. Trigger IDs are unchanged so the choose branches still
     match. Every trigger ignores changes coming from unavailable or unknown, so an
     ESPHome reconnect mid cycle does not repeat an announcement. The Off trigger stays
-    disabled; ESPHome has not been seen reporting Off.'
+    disabled; ESPHome has not been seen reporting Off.
+
+
+    WRINKLE CARE 2026-12-24: stopping Wrinkle Care makes the washer report Running
+    for about 3 seconds and then Cycle Complete again. The On trigger ignores changes
+    from Cycle Complete and a condition ignores a finish after under 60 seconds of
+    running, so neither is announced as a load.'
   triggers:
   - entity_id: sensor.ge_ultrafast_combo_state
     to: Running
@@ -23,6 +29,9 @@
     not_from:
     - unavailable
     - unknown
+    - Cycle Complete
+    note: Cycle Complete is excluded because the washer briefly reports Running when
+      Wrinkle Care tumbling is stopped.
   - entity_id: sensor.ge_ultrafast_combo_sub_cycle
     to: Load Size Detection
     id: Load Size Detection
@@ -94,7 +103,14 @@
     not_from:
     - unavailable
     - unknown
-  conditions: []
+  conditions:
+  - condition: template
+    value_template: '{{ trigger.id != ''Finished'' or trigger.from_state is none or
+      (trigger.to_state.last_changed - trigger.from_state.last_changed).total_seconds()
+      > 60 }}'
+    note: Template is intentional. Ignores the false finish about 3 seconds after
+      Wrinkle Care tumbling is stopped. A real load runs far longer than 60 seconds,
+      and no native condition compares the two times.
   actions:
   - action: scene.create
     data:
