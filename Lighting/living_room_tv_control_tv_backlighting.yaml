@@ -1,9 +1,17 @@
 - id: '1761021204331'
   alias: Living Room TV - Control TV Backlighting
-  description: 'Turns the Living Room TV backlight on or off based on the TV''s power
-    state. Includes a 3-second retry for turn-off if the light fails to respond.
+  description: 'Turns the living room TV backlight (light.lr_tv_backlight) and the
+    entertainment center strip (light.wiz_led_strip) on and off together, following
+    the living room onn streaming box (remote.onn_streaming_device_4k_pro). Turn off
+    is retried once after 3 seconds if either light is still on.
 
-    '
+
+    CHANGED 2026-12-25: the entertainment center strip was added so both act as one
+    light. Both were removed from the timed scenes (TV backlight from 11 PM and midnight;
+    entertainment center from dusk, midnight and dawn), so only the streaming box
+    turns them on or off. When the WiZ strip is replaced by the BTF strip on the TV
+    backlight''s GL-C-601P controller, remove light.wiz_led_strip from this automation
+    because one controller will run both strips.'
   triggers:
   - type: turned_on
     device_id: 2a61d779e94de9fbde083e995ee0bd20
@@ -26,19 +34,28 @@
       sequence:
       - action: light.turn_on
         target:
-          entity_id: light.lr_tv_backlight
+          entity_id:
+          - light.lr_tv_backlight
+          - light.wiz_led_strip
     - conditions:
       - condition: trigger
         id: Living Room TV Off
       sequence:
       - action: light.turn_off
         target:
-          entity_id: light.lr_tv_backlight
+          entity_id:
+          - light.lr_tv_backlight
+          - light.wiz_led_strip
       - delay: 00:00:03
       - condition: state
-        entity_id: light.lr_tv_backlight
+        entity_id:
+        - light.lr_tv_backlight
+        - light.wiz_led_strip
+        match: any
         state: 'on'
       - action: light.turn_off
         target:
-          entity_id: light.lr_tv_backlight
+          entity_id:
+          - light.lr_tv_backlight
+          - light.wiz_led_strip
   mode: single

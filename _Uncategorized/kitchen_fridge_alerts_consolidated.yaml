@@ -53,8 +53,11 @@
     and importance policy now lives in the shared scripts.
 
 
-    FRIDGE WIFI WATCH 2026-12-03: the LG WiFi module was plugged back in because the
-    ice maker stopped working without it. The fridge is already blocked from the internet
+    FRIDGE WIFI WATCH 2026-12-03: the LG WiFi module (LCWB-001) has been unplugged
+    since 2026-10-05 and remains unplugged, so this watch is dormant until the module
+    is plugged in and reconnects to Krypton IoT. The ice maker and door water problem
+    is attributed to a different connector unplugged at the same time, not to this
+    module (corrected 2026-12-25). The fridge is already blocked from the internet
     by the UniFi rule Block Internet - Restricted Devices, but a firewall cannot stop
     it from joining an outside open network. Trigger fridge_left_wifi fires when device_tracker.lg_smart_fridge2_open
     (UniFi tracker, MAC 44:27:45:c7:f1:62) changes from home to not_home, so Scott
