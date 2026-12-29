@@ -102,5 +102,4 @@
               entity_id: light.bedroom_bedside_lamps_group
           - delay:
               milliseconds: 250
-  max_exceeded: silent
   mode: restart

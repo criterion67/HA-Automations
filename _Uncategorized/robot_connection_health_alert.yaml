@@ -1,0 +1,73 @@
+- id: '1798495988804'
+  alias: Robot Connection Health Alert
+  description: 'Watches both robots for a sustained connection loss and sends a silent
+    notice to Scott''s Pixel on the Quiet Notices channel (importance low, visible
+    in the shade, no sound), per his channel policy, since neither case is an emergency.
+
+
+    Trigger mower_degraded: lawn_mower.jason_momower reports cloud_connected false
+    or device_connected false, continuously for 10 minutes. This is what happens if
+    the core_dnsmasq forwarder stops and Home Assistant falls back to Pi-hole, which
+    rewrites the broker name to the HA address for Elsa. The mower stays online over
+    HTTP in that case, so these two flags, not the entity state, are the signal. The
+    10 minute hold ignores brief blips such as an app restart, after which the mower
+    reconnects on its own.
+
+
+    Trigger elsa_offline: vacuum.elsa goes unavailable for a full 10 minutes, meaning
+    she may have lost her local broker (the MOVA Local app).
+
+
+    This automation only reports. It does not restart apps, change DNS, or touch either
+    robot. Added 2026-12-28 alongside the core_dnsmasq forwarder that keeps the mower
+    on the real cloud while Elsa stays local.'
+  triggers:
+  - for: 00:10:00
+    id: mower_degraded
+    trigger: template
+    value_template: '{{ state_attr(''lawn_mower.jason_momower'',''cloud_connected'')
+      == false or state_attr(''lawn_mower.jason_momower'',''device_connected'') ==
+      false }}'
+  - entity_id: vacuum.elsa
+    for: 00:10:00
+    id: elsa_offline
+    to: unavailable
+    trigger: state
+  conditions: []
+  actions:
+  - choose:
+    - conditions:
+      - condition: trigger
+        id: mower_degraded
+      sequence:
+      - action: script.notify_alert
+        data:
+          channel: Quiet Notices
+          icon: mdi:robot-mower-outline
+          importance: low
+          message: Jason MoMower lost its cloud connection for more than 10 minutes.
+            This usually means the DNS forwarder app (core_dnsmasq) is down or the
+            cloud path is failing. Right now cloud_connected is {{ state_attr('lawn_mower.jason_momower','cloud_connected')
+            }} and device_connected is {{ state_attr('lawn_mower.jason_momower','device_connected')
+            }}. Check the Dnsmasq app under Settings, Apps.
+          persistent: true
+          sticky: true
+          tag: robot_conn_mower
+          title: Mower cloud link degraded
+    - conditions:
+      - condition: trigger
+        id: elsa_offline
+      sequence:
+      - action: script.notify_alert
+        data:
+          channel: Quiet Notices
+          icon: mdi:robot-vacuum-alert
+          importance: low
+          message: Elsa has been unavailable for more than 10 minutes, so she may
+            have lost her local broker. Check the MOVA Local app under Settings, Apps.
+          persistent: true
+          sticky: true
+          tag: robot_conn_elsa
+          title: Elsa offline (local)
+  max: 4
+  mode: parallel

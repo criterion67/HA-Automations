@@ -20,9 +20,13 @@ STARTUP CATCH-UP 2026-09-24: if Home Assistant starts between 11 PM and 5 AM, th
 | Hall Bath Presence Lighting Control v2 | Lighting control based on presence with day and night split. |
 | Light Control: Bedroom Inovelli switch | Multi-tap actions for the bedroom Inovelli switch. Single-tap on/off/dim is now handled by a native Zigbee group binding (switch -> Bedroom Downlights group), not by this automation. Double tap: bedside lamps. Triple tap: all bedroom lights (light domain only, area-scoped, deliberately excludes switches/smart plugs). |
 | Light Control: Bill's Desk |  |
-| Living Room TV - Control TV Backlighting | Turns the living room TV backlight (light.lr_tv_backlight) and the entertainment center strip (light.wiz_led_strip) on and off together, following the living room onn streaming box (remote.onn_streaming_device_4k_pro). Turn off is retried once after 3 seconds if either light is still on.
+| Living Room TV - Control TV Backlighting | Turns the combined living room light (light.lr_tv_backlight: TV backlight strip and 9.8 ft entertainment center strip, both on one GL-C-601P Zigbee controller) on and off with the living room onn streaming box (remote.onn_streaming_device_4k_pro). Turn off is retried once after 3 seconds if the light is still on.
 
-CHANGED 2026-12-25: the entertainment center strip was added so both act as one light. Both were removed from the timed scenes (TV backlight from 11 PM and midnight; entertainment center from dusk, midnight and dawn), so only the streaming box turns them on or off. When the WiZ strip is replaced by the BTF strip on the TV backlight's GL-C-601P controller, remove light.wiz_led_strip from this automation because one controller will run both strips. |
+Brightness cap: anything set above 80% is pulled back to 80%, because both strips share one 24V 5A 120W supply. The Adaptive Lighting setup 'TV Backlight LR' tops out at 80% as well.
+
+Mode is restart so turning the box back on during the 3 second wait cancels the turn off retry.
+
+CHANGED 2026-12-28: the WiZ strip was replaced by a strip on the TV backlight controller, so light.wiz_led_strip was removed. A brightness cap was added, first at 75%, then set to 80% the same day at Scott's choice (power is on the controller's lever terminals, not the 3A barrel jack). |
 | Lutron Aurora: Living Room Floor Lamps v2.5 (Performance Edition) | Ultra-responsive control with true off, daylight toggle, and stabilized dimming. |
 | Pantry Door: Light On/Off | This automation controls the pantry light based on the door's status. It turns the light on when the door is opened, turns it off when the door is closed, and automatically turns it off if the door is left open for more than 5 minutes. |
 | Philips Tap Dial Switch- Bedroom | Hue Tap Dial 1 (ZHA, bedroom). Dial steps light.bedroom_bedside_lamps_group brightness up or down by the dial's step size. Button 1 toggles the bedside lamps. Buttons 2, 3 and 4 are unassigned (Button 2 doorbell sound removed 2026-11-25 at Scott's request). Converted from the nnmalex Tap Dial blueprint on 2026-11-25; triggers use the dial's IEEE address so they survive a re-pair. |

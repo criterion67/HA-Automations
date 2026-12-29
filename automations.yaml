@@ -180,7 +180,6 @@
       - action: light.toggle
         target:
           entity_id: light.bedroom_bedside_lamps_group
-  max_exceeded: silent
   mode: restart
 - id: '1704933466218'
   alias: 'Sunroom Lights: Lamp - on/off'
@@ -4186,18 +4185,25 @@
   mode: single
 - id: '1761021204331'
   alias: Living Room TV - Control TV Backlighting
-  description: 'Turns the living room TV backlight (light.lr_tv_backlight) and the
-    entertainment center strip (light.wiz_led_strip) on and off together, following
-    the living room onn streaming box (remote.onn_streaming_device_4k_pro). Turn off
-    is retried once after 3 seconds if either light is still on.
+  description: 'Turns the combined living room light (light.lr_tv_backlight: TV backlight
+    strip and 9.8 ft entertainment center strip, both on one GL-C-601P Zigbee controller)
+    on and off with the living room onn streaming box (remote.onn_streaming_device_4k_pro).
+    Turn off is retried once after 3 seconds if the light is still on.
 
 
-    CHANGED 2026-12-25: the entertainment center strip was added so both act as one
-    light. Both were removed from the timed scenes (TV backlight from 11 PM and midnight;
-    entertainment center from dusk, midnight and dawn), so only the streaming box
-    turns them on or off. When the WiZ strip is replaced by the BTF strip on the TV
-    backlight''s GL-C-601P controller, remove light.wiz_led_strip from this automation
-    because one controller will run both strips.'
+    Brightness cap: anything set above 80% is pulled back to 80%, because both strips
+    share one 24V 5A 120W supply. The Adaptive Lighting setup ''TV Backlight LR''
+    tops out at 80% as well.
+
+
+    Mode is restart so turning the box back on during the 3 second wait cancels the
+    turn off retry.
+
+
+    CHANGED 2026-12-28: the WiZ strip was replaced by a strip on the TV backlight
+    controller, so light.wiz_led_strip was removed. A brightness cap was added, first
+    at 75%, then set to 80% the same day at Scott''s choice (power is on the controller''s
+    lever terminals, not the 3A barrel jack).'
   triggers:
   - type: turned_on
     device_id: 2a61d779e94de9fbde083e995ee0bd20
@@ -4211,6 +4217,11 @@
     domain: remote
     id: Living Room TV Off
     trigger: device
+  - trigger: numeric_state
+    entity_id: light.lr_tv_backlight
+    attribute: brightness
+    above: 205
+    id: Brightness Above Cap
   conditions: []
   actions:
   - choose:
@@ -4220,31 +4231,31 @@
       sequence:
       - action: light.turn_on
         target:
-          entity_id:
-          - light.lr_tv_backlight
-          - light.wiz_led_strip
+          entity_id: light.lr_tv_backlight
     - conditions:
       - condition: trigger
         id: Living Room TV Off
       sequence:
       - action: light.turn_off
         target:
-          entity_id:
-          - light.lr_tv_backlight
-          - light.wiz_led_strip
+          entity_id: light.lr_tv_backlight
       - delay: 00:00:03
       - condition: state
-        entity_id:
-        - light.lr_tv_backlight
-        - light.wiz_led_strip
-        match: any
+        entity_id: light.lr_tv_backlight
         state: 'on'
       - action: light.turn_off
         target:
-          entity_id:
-          - light.lr_tv_backlight
-          - light.wiz_led_strip
-  mode: single
+          entity_id: light.lr_tv_backlight
+    - conditions:
+      - condition: trigger
+        id: Brightness Above Cap
+      sequence:
+      - action: light.turn_on
+        target:
+          entity_id: light.lr_tv_backlight
+        data:
+          brightness_pct: 80
+  mode: restart
 - id: '1761411307247'
   alias: Shower Light Switch
   description: 'Bathroom Shower Switch (Zooz ZEN72) paddle event entities control
@@ -4389,7 +4400,6 @@
               entity_id: light.bedroom_bedside_lamps_group
           - delay:
               milliseconds: 250
-  max_exceeded: silent
   mode: restart
 - id: '1761861452794'
   alias: 'Lutron Aurora: Living Room Floor Lamps v2.5 (Performance Edition)'
@@ -9147,7 +9157,6 @@
       - action: media_player.media_next_track
         target:
           entity_id: media_player.era_100_bathroom
-  max_exceeded: silent
   mode: restart
 - id: '1782396479145'
   alias: HVAC Filter Reminder - Daily Check
@@ -15975,4 +15984,77 @@
           Wrinkle Care cannot be restarted then. The lock sensor reads on when the
           door is unlocked.
   max: 10
+  mode: parallel
+- id: '1798495988804'
+  alias: Robot Connection Health Alert
+  description: 'Watches both robots for a sustained connection loss and sends a silent
+    notice to Scott''s Pixel on the Quiet Notices channel (importance low, visible
+    in the shade, no sound), per his channel policy, since neither case is an emergency.
+
+
+    Trigger mower_degraded: lawn_mower.jason_momower reports cloud_connected false
+    or device_connected false, continuously for 10 minutes. This is what happens if
+    the core_dnsmasq forwarder stops and Home Assistant falls back to Pi-hole, which
+    rewrites the broker name to the HA address for Elsa. The mower stays online over
+    HTTP in that case, so these two flags, not the entity state, are the signal. The
+    10 minute hold ignores brief blips such as an app restart, after which the mower
+    reconnects on its own.
+
+
+    Trigger elsa_offline: vacuum.elsa goes unavailable for a full 10 minutes, meaning
+    she may have lost her local broker (the MOVA Local app).
+
+
+    This automation only reports. It does not restart apps, change DNS, or touch either
+    robot. Added 2026-12-28 alongside the core_dnsmasq forwarder that keeps the mower
+    on the real cloud while Elsa stays local.'
+  triggers:
+  - for: 00:10:00
+    id: mower_degraded
+    trigger: template
+    value_template: '{{ state_attr(''lawn_mower.jason_momower'',''cloud_connected'')
+      == false or state_attr(''lawn_mower.jason_momower'',''device_connected'') ==
+      false }}'
+  - entity_id: vacuum.elsa
+    for: 00:10:00
+    id: elsa_offline
+    to: unavailable
+    trigger: state
+  conditions: []
+  actions:
+  - choose:
+    - conditions:
+      - condition: trigger
+        id: mower_degraded
+      sequence:
+      - action: script.notify_alert
+        data:
+          channel: Quiet Notices
+          icon: mdi:robot-mower-outline
+          importance: low
+          message: Jason MoMower lost its cloud connection for more than 10 minutes.
+            This usually means the DNS forwarder app (core_dnsmasq) is down or the
+            cloud path is failing. Right now cloud_connected is {{ state_attr('lawn_mower.jason_momower','cloud_connected')
+            }} and device_connected is {{ state_attr('lawn_mower.jason_momower','device_connected')
+            }}. Check the Dnsmasq app under Settings, Apps.
+          persistent: true
+          sticky: true
+          tag: robot_conn_mower
+          title: Mower cloud link degraded
+    - conditions:
+      - condition: trigger
+        id: elsa_offline
+      sequence:
+      - action: script.notify_alert
+        data:
+          channel: Quiet Notices
+          icon: mdi:robot-vacuum-alert
+          importance: low
+          message: Elsa has been unavailable for more than 10 minutes, so she may
+            have lost her local broker. Check the MOVA Local app under Settings, Apps.
+          persistent: true
+          sticky: true
+          tag: robot_conn_elsa
+          title: Elsa offline (local)
+  max: 4
   mode: parallel

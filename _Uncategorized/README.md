@@ -1,6 +1,6 @@
 # _Uncategorized
 
-61 automation(s) in this category.
+62 automation(s) in this category.
 
 | Automation | Description |
 |---|---|
@@ -365,6 +365,13 @@ NOTIFY WRAPPER 2026-09-22: every direct notify.mobile_app_* call was replaced by
 | Power Restored — Recovery Notification | On HA startup, checks if the power outage shutdown flag is set. If so, sends a mobile and dashboard notification that power is restored and systems are back online, then clears the flag. Prevents false notifications on routine HA restarts.
 
 NOTIFY WRAPPER 2026-09-22: every direct notify.mobile_app_* call was replaced by script.notify_alert (or script.notify_clear for clear_notification) with the same message, title, tag, channel, importance, priority, ttl, actions, sticky, persistent, color, image, url and icon values, and target set to watch or bill where the call went to those devices. Delivery behavior is unchanged; channel and importance policy now lives in the shared scripts. |
+| Robot Connection Health Alert | Watches both robots for a sustained connection loss and sends a silent notice to Scott's Pixel on the Quiet Notices channel (importance low, visible in the shade, no sound), per his channel policy, since neither case is an emergency.
+
+Trigger mower_degraded: lawn_mower.jason_momower reports cloud_connected false or device_connected false, continuously for 10 minutes. This is what happens if the core_dnsmasq forwarder stops and Home Assistant falls back to Pi-hole, which rewrites the broker name to the HA address for Elsa. The mower stays online over HTTP in that case, so these two flags, not the entity state, are the signal. The 10 minute hold ignores brief blips such as an app restart, after which the mower reconnects on its own.
+
+Trigger elsa_offline: vacuum.elsa goes unavailable for a full 10 minutes, meaning she may have lost her local broker (the MOVA Local app).
+
+This automation only reports. It does not restart apps, change DNS, or touch either robot. Added 2026-12-28 alongside the core_dnsmasq forwarder that keeps the mower on the real cloud while Elsa stays local. |
 | Sensor Went Silent Alert | Alerts when a battery powered temperature, humidity or leak sensor stops reporting altogether while still serving a healthy looking value.
 
 Built 2026-08-30 after Aqara temperature sensors failed unnoticed. The Foyer case is the reason this exists: it is on Zigbee2MQTT, MQTT retains the last published value, so when the device stopped transmitting the entity kept serving 74.606 degrees for weeks. It never went unavailable and it silently skewed the indoor temperature average.

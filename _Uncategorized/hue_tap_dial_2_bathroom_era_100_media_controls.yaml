@@ -116,5 +116,4 @@
       - action: media_player.media_next_track
         target:
           entity_id: media_player.era_100_bathroom
-  max_exceeded: silent
   mode: restart
