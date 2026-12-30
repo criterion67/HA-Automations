@@ -1,0 +1,113 @@
+- id: '1798581049907'
+  alias: Camera Offline Alert (30 Minutes)
+  description: 'Sends one silent notification to the Pixel 9 when any UniFi Protect
+    camera has been offline for 30 minutes or more. Short WiFi drops and Protect restarts
+    are ignored.
+
+
+    Created 2026-12-29 to replace the UniFi Protect Device Issue alarm, whose push
+    and email were turned off that day because it notified on every single drop and
+    reconnect.
+
+
+    HOW IT WORKS: every run rebuilds the full list of cameras offline 30 minutes or
+    more. If the list has entries it sends or updates a single notification (tag camera_offline).
+    If the list is empty it clears that notification. There is no back online message.
+
+
+    Three triggers: a camera offline for 30 minutes, a camera coming back (updates
+    or clears the notification), and Home Assistant startup. A restart loses the 30
+    minute countdown, so startup waits 31 minutes and rechecks.
+
+
+    The camera list is maintained by hand in the two camera triggers and in the cameras
+    variable. Add a new camera in all three places. The Tapo cameras are not included.'
+  triggers:
+  - entity_id:
+    - camera.driveway_1_high_resolution_channel
+    - camera.driveway_2_high_resolution_channel
+    - camera.g6_pro_entry_high_resolution_channel
+    - camera.g6_ptz_high_resolution_channel
+    - camera.garage_garage_1_high_resolution_channel
+    - camera.garage_2_high_resolution_channel
+    - camera.g6_instant_high_resolution_channel
+    - camera.rear_yard_patio_high_resolution_channel
+    - camera.storage_bldg_high_resolution_channel
+    for:
+      minutes: 30
+    id: offline
+    note: Observed WiFi drops and the Protect update on 2026-12-29 all recovered in
+      under 12 minutes, so 30 minutes means a real problem.
+    to: unavailable
+    trigger: state
+  - entity_id:
+    - camera.driveway_1_high_resolution_channel
+    - camera.driveway_2_high_resolution_channel
+    - camera.g6_pro_entry_high_resolution_channel
+    - camera.g6_ptz_high_resolution_channel
+    - camera.garage_garage_1_high_resolution_channel
+    - camera.garage_2_high_resolution_channel
+    - camera.g6_instant_high_resolution_channel
+    - camera.rear_yard_patio_high_resolution_channel
+    - camera.storage_bldg_high_resolution_channel
+    from:
+    - unavailable
+    id: back_online
+    not_to:
+    - unavailable
+    - unknown
+    note: Updates or clears the notification. Never announces a recovery.
+    trigger: state
+  - event: start
+    id: startup
+    note: A restart loses the 30 minute countdown, so recheck later.
+    trigger: homeassistant
+  conditions: []
+  actions:
+  - alias: After a restart, wait 31 minutes before checking
+    if:
+    - condition: trigger
+      id: startup
+    then:
+    - delay:
+        minutes: 31
+  - alias: Let simultaneous drops settle so they share one notification
+    delay:
+      seconds: 10
+  - alias: Build the list of cameras offline 30 minutes or more
+    variables:
+      cameras:
+      - camera.driveway_1_high_resolution_channel
+      - camera.driveway_2_high_resolution_channel
+      - camera.g6_pro_entry_high_resolution_channel
+      - camera.g6_ptz_high_resolution_channel
+      - camera.garage_garage_1_high_resolution_channel
+      - camera.garage_2_high_resolution_channel
+      - camera.g6_instant_high_resolution_channel
+      - camera.rear_yard_patio_high_resolution_channel
+      - camera.storage_bldg_high_resolution_channel
+      offline_names: '{% set ns = namespace(names=[]) %}{% for e in cameras if is_state(e,
+        ''unavailable'') and (now() - states[e].last_changed).total_seconds() >= 1790
+        %}{% set ns.names = ns.names + [(device_attr(e, ''name_by_user'') or device_attr(e,
+        ''name'') or e) | trim] %}{% endfor %}{{ ns.names }}'
+  - alias: Notify if any are offline, otherwise clear
+    choose:
+    - conditions:
+      - condition: template
+        value_template: '{{ offline_names | count > 0 }}'
+      sequence:
+      - action: script.notify_alert
+        data:
+          channel: Quiet Notices
+          icon: mdi:cctv-off
+          importance: low
+          message: 'Offline for 30 minutes or more: {{ offline_names | join('', '')
+            }}'
+          tag: camera_offline
+          title: Camera Offline
+    default:
+    - action: script.notify_clear
+      data:
+        tag: camera_offline
+  max: 30
+  mode: parallel

@@ -1,6 +1,6 @@
 # _Uncategorized
 
-62 automation(s) in this category.
+63 automation(s) in this category.
 
 | Automation | Description |
 |---|---|
@@ -8,6 +8,15 @@
 | Bathroom Tablet - Clock Sync Failed Alert | Sends a silent phone notice when the Linux desktop cannot correct the bathroom Fire tablet's clock. Fire OS has no network time sync, so ~/tablet-maintenance/sync-bathroom-clock.sh on the Linux desktop sets the clock over Wi-Fi ADB every night at 3:07 AM and calls this webhook after 3 failed tries. The usual cause is a tablet restart, which turns off ADB over Wi-Fi until the tablet is plugged into the Linux desktop again. |
 | Bathroom Vanity: Double Tap Full Bright with AL Override | Double tapping up on the Bathroom Light Switch marks the vanity group as manually controlled in Adaptive Lighting, then applies the daylight scene (full brightness, 6535K). Without the manual control mark, AL re-adapts brightness back down on its next 90 second cycle because detect_non_ha_changes is off and commands sent over the Zigbee group bind are invisible to it. When the vanity group turns off from any source (paddle, presence automation, dashboard), manual control is released so AL resumes adapting on the next turn on. Replaces the former 'Bathroom light switch daylight scene' automation, which used the same double tap trigger without the AL handling. |
 | Bedroom TV - Porch Person and Parcel Box Picture in Picture | Shows a camera picture (no pause, closes after 30 s) in the bottom right of the Bedroom Google TV Streamer 4K through QuickBars (App ID EANM4DSR), plus a small top left notification with a Close picture button. Trigger porch_person: Front Porch/Yard camera person detected shows the Front Porch/Yard camera. Trigger parcel_box_opened: Parcel Box contact opened shows the doorbell main camera, skipped while the Bedroom doorbell picture automation is running, because reopening the same camera would close that picture. Close picture works by sending the same camera again, which QuickBars treats as close. Only runs if the Streamer is on. A repeat of the same sensor within 40 s of it turning off is ignored. Mode restart so a newer alert takes over the button wait of an older one. The Front Porch/Yard Motion sensor was not used because it never turned on in 5 days of history. Built 2026-12-14; Close picture button added 2026-12-14. |
+| Camera Offline Alert (30 Minutes) | Sends one silent notification to the Pixel 9 when any UniFi Protect camera has been offline for 30 minutes or more. Short WiFi drops and Protect restarts are ignored.
+
+Created 2026-12-29 to replace the UniFi Protect Device Issue alarm, whose push and email were turned off that day because it notified on every single drop and reconnect.
+
+HOW IT WORKS: every run rebuilds the full list of cameras offline 30 minutes or more. If the list has entries it sends or updates a single notification (tag camera_offline). If the list is empty it clears that notification. There is no back online message.
+
+Three triggers: a camera offline for 30 minutes, a camera coming back (updates or clears the notification), and Home Assistant startup. A restart loses the 30 minute countdown, so startup waits 31 minutes and rechecks.
+
+The camera list is maintained by hand in the two camera triggers and in the cameras variable. Add a new camera in all three places. The Tapo cameras are not included. |
 | Dashboard - Reset Dismissed Flags (Consolidated) | Clears the manual dismiss flags behind the conditional dashboard cards, so each alert card can appear again the next time its condition returns. Originally replaced six separate automations, one per flag; five flags remain.
 
 Each trigger has a unique id and its own choose branch, so no branch can be shadowed by the first-match behavior of choose.
