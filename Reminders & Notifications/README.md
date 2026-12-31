@@ -9,7 +9,9 @@
 | Candle Simulated Light |  |
 | Check Unavailable Entities at 8:00 AM | Every day at 8:00 AM, lists all entities in the unavailable state and sends them to the Pixel 9. Skips the media_player domain and the entities in ignored_entities, which are unavailable by design (Pixel 9 remaining charge time when not charging, next alarm when none is set).
 
-NOTIFY WRAPPER 2026-09-22: every direct notify.mobile_app_* call was replaced by script.notify_alert (or script.notify_clear for clear_notification) with the same message, title, tag, channel, importance, priority, ttl, actions, sticky, persistent, color, image, url and icon values, and target set to watch or bill where the call went to those devices. Delivery behavior is unchanged; channel and importance policy now lives in the shared scripts. |
+NOTIFY WRAPPER 2026-09-22: every direct notify.mobile_app_* call was replaced by script.notify_alert (or script.notify_clear for clear_notification) with the same message, title, tag, channel, importance, priority, ttl, actions, sticky, persistent, color, image, url and icon values, and target set to watch or bill where the call went to those devices. Delivery behavior is unchanged; channel and importance policy now lives in the shared scripts.
+
+ELSA 2026-12-30: 13 Elsa vacuum entities added to ignored_entities because they are normally unavailable while she is docked and online. Elsa going fully offline is covered by the Robot Connection Health Alert automation. |
 | Dashboard - HVAC Cost Show at 6 PM | Show HVAC cost summary cards on tablet for 30 minutes at 6 PM daily |
 | Dishwasher Cycle Timer and Pod Tracker | Rebuilt 2026-12-13 for the Bosch SHP78CM5N using the Home Connect operation state (sensor.dishwasher_operation_state), replacing the old Whirlpool power thresholds.
 

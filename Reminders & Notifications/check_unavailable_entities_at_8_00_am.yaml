@@ -11,7 +11,12 @@
     same message, title, tag, channel, importance, priority, ttl, actions, sticky,
     persistent, color, image, url and icon values, and target set to watch or bill
     where the call went to those devices. Delivery behavior is unchanged; channel
-    and importance policy now lives in the shared scripts.'
+    and importance policy now lives in the shared scripts.
+
+
+    ELSA 2026-12-30: 13 Elsa vacuum entities added to ignored_entities because they
+    are normally unavailable while she is docked and online. Elsa going fully offline
+    is covered by the Robot Connection Health Alert automation.'
   triggers:
   - at: 08:00:00
     trigger: time
@@ -22,6 +27,19 @@
       ignored_entities:
       - sensor.pixel_9_remaining_charge_time
       - sensor.pixel_9_next_alarm
+      - button.elsa_water_tank_draining
+      - button.elsa_clear_warning
+      - button.elsa_acknowledge_self_clean_error
+      - number.elsa_self_clean_time
+      - number.elsa_auto_empty_area
+      - number.elsa_video_fill_light
+      - sensor.elsa_cleaning_progress
+      - sensor.elsa_drying_progress
+      - sensor.elsa_drying_left
+      - sensor.elsa_task_type
+      - sensor.elsa_dust_bag_drying_left
+      - sensor.elsa_mapping_time
+      - switch.elsa_video_fill_light_auto
       unavailable_entities: "{{ states\n   | selectattr('state', 'eq', 'unavailable')\n\
         \   | map(attribute='entity_id')\n   | reject('match', '^(%s)\\.' % ignored_domains\
         \ | join('|'))\n   | reject('in', ignored_entities)\n   | list }}\n"

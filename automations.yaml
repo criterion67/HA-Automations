@@ -1178,7 +1178,12 @@
     same message, title, tag, channel, importance, priority, ttl, actions, sticky,
     persistent, color, image, url and icon values, and target set to watch or bill
     where the call went to those devices. Delivery behavior is unchanged; channel
-    and importance policy now lives in the shared scripts.'
+    and importance policy now lives in the shared scripts.
+
+
+    ELSA 2026-12-30: 13 Elsa vacuum entities added to ignored_entities because they
+    are normally unavailable while she is docked and online. Elsa going fully offline
+    is covered by the Robot Connection Health Alert automation.'
   triggers:
   - at: 08:00:00
     trigger: time
@@ -1189,6 +1194,19 @@
       ignored_entities:
       - sensor.pixel_9_remaining_charge_time
       - sensor.pixel_9_next_alarm
+      - button.elsa_water_tank_draining
+      - button.elsa_clear_warning
+      - button.elsa_acknowledge_self_clean_error
+      - number.elsa_self_clean_time
+      - number.elsa_auto_empty_area
+      - number.elsa_video_fill_light
+      - sensor.elsa_cleaning_progress
+      - sensor.elsa_drying_progress
+      - sensor.elsa_drying_left
+      - sensor.elsa_task_type
+      - sensor.elsa_dust_bag_drying_left
+      - sensor.elsa_mapping_time
+      - switch.elsa_video_fill_light_auto
       unavailable_entities: "{{ states\n   | selectattr('state', 'eq', 'unavailable')\n
         \  | map(attribute='entity_id')\n   | reject('match', '^(%s)\\.' % ignored_domains
         | join('|'))\n   | reject('in', ignored_entities)\n   | list }}\n"
@@ -12131,16 +12149,10 @@
     and importance policy now lives in the shared scripts.
 
 
-    FRIDGE WIFI WATCH 2026-12-03: the LG WiFi module (LCWB-001) has been unplugged
-    since 2026-10-05 and remains unplugged, so this watch is dormant until the module
-    is plugged in and reconnects to Krypton IoT. The ice maker and door water problem
-    is attributed to a different connector unplugged at the same time, not to this
-    module (corrected 2026-12-25). The fridge is already blocked from the internet
-    by the UniFi rule Block Internet - Restricted Devices, but a firewall cannot stop
-    it from joining an outside open network. Trigger fridge_left_wifi fires when device_tracker.lg_smart_fridge2_open
-    (UniFi tracker, MAC 44:27:45:c7:f1:62) changes from home to not_home, so Scott
-    knows right away if the fridge leaves Krypton IoT. UniFi already waits its own
-    detection time before reporting not_home, so no extra delay is added.
+    FRIDGE WIFI WATCH removed 2026-12-30: the LG WiFi module (LCWB-001, MAC 44:27:45:c7:f1:62)
+    is unplugged and its UniFi tracker device_tracker.lg_smart_fridge2_open was deleted
+    from Home Assistant, so the fridge_left_wifi trigger and its alert were removed.
+    Rebuild them if the module is ever plugged back in.
 
 
     DOOR LEFT OPEN 2026-12-12: the fridge''s built in door alarm no longer sounds
@@ -12227,11 +12239,6 @@
       minutes: 10
     id: no_power
     trigger: numeric_state
-  - trigger: state
-    entity_id: device_tracker.lg_smart_fridge2_open
-    from: home
-    to: not_home
-    id: fridge_left_wifi
   - trigger: state
     entity_id: binary_sensor.fridge_door_contact
     to: 'on'
@@ -12390,19 +12397,6 @@
             smart plug may have failed. Current: {{ states(''sensor.kitchen_fridge'')
             }}W'
           title: ⚡ Fridge No Power Detected
-          priority: high
-          ttl: 0
-    - alias: LG fridge WiFi module left Krypton IoT
-      conditions:
-      - condition: trigger
-        id: fridge_left_wifi
-      sequence:
-      - action: script.notify_alert
-        data:
-          title: "\U0001F4E1 Fridge Left Home WiFi"
-          message: The LG fridge WiFi module (44:27:45:c7:f1:62) dropped off Krypton
-            IoT. If the fridge still has power, it may have joined another network
-            outside your firewall. Check the module.
           priority: high
           ttl: 0
     - alias: Fridge door open 5 min

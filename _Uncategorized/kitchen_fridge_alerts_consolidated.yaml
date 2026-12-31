@@ -53,16 +53,10 @@
     and importance policy now lives in the shared scripts.
 
 
-    FRIDGE WIFI WATCH 2026-12-03: the LG WiFi module (LCWB-001) has been unplugged
-    since 2026-10-05 and remains unplugged, so this watch is dormant until the module
-    is plugged in and reconnects to Krypton IoT. The ice maker and door water problem
-    is attributed to a different connector unplugged at the same time, not to this
-    module (corrected 2026-12-25). The fridge is already blocked from the internet
-    by the UniFi rule Block Internet - Restricted Devices, but a firewall cannot stop
-    it from joining an outside open network. Trigger fridge_left_wifi fires when device_tracker.lg_smart_fridge2_open
-    (UniFi tracker, MAC 44:27:45:c7:f1:62) changes from home to not_home, so Scott
-    knows right away if the fridge leaves Krypton IoT. UniFi already waits its own
-    detection time before reporting not_home, so no extra delay is added.
+    FRIDGE WIFI WATCH removed 2026-12-30: the LG WiFi module (LCWB-001, MAC 44:27:45:c7:f1:62)
+    is unplugged and its UniFi tracker device_tracker.lg_smart_fridge2_open was deleted
+    from Home Assistant, so the fridge_left_wifi trigger and its alert were removed.
+    Rebuild them if the module is ever plugged back in.
 
 
     DOOR LEFT OPEN 2026-12-12: the fridge''s built in door alarm no longer sounds
@@ -149,11 +143,6 @@
       minutes: 10
     id: no_power
     trigger: numeric_state
-  - trigger: state
-    entity_id: device_tracker.lg_smart_fridge2_open
-    from: home
-    to: not_home
-    id: fridge_left_wifi
   - trigger: state
     entity_id: binary_sensor.fridge_door_contact
     to: 'on'
@@ -312,19 +301,6 @@
             smart plug may have failed. Current: {{ states(''sensor.kitchen_fridge'')
             }}W'
           title: ⚡ Fridge No Power Detected
-          priority: high
-          ttl: 0
-    - alias: LG fridge WiFi module left Krypton IoT
-      conditions:
-      - condition: trigger
-        id: fridge_left_wifi
-      sequence:
-      - action: script.notify_alert
-        data:
-          title: 📡 Fridge Left Home WiFi
-          message: The LG fridge WiFi module (44:27:45:c7:f1:62) dropped off Krypton
-            IoT. If the fridge still has power, it may have joined another network
-            outside your firewall. Check the module.
           priority: high
           ttl: 0
     - alias: Fridge door open 5 min
