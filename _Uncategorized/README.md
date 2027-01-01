@@ -1,6 +1,6 @@
 # _Uncategorized
 
-63 automation(s) in this category.
+62 automation(s) in this category.
 
 | Automation | Description |
 |---|---|
@@ -149,7 +149,6 @@ FRIDGE WIFI WATCH removed 2026-12-30: the LG WiFi module (LCWB-001, MAC 44:27:45
 
 DOOR LEFT OPEN 2026-12-12: the fridge's built in door alarm no longer sounds (Scott removed its speaker in Oct 2026 because it beeped nonstop while the WiFi module and another harness were unplugged), so the door contacts take over. Triggers fridge_door_open and freezer_drawer_open fire when binary_sensor.fridge_door_contact or binary_sensor.freezer_drawer_contact has been open for 5 minutes and push a high priority alert tagged fridge_door_open or freezer_drawer_open. Triggers fridge_door_closed and freezer_drawer_closed (to off only, so a close that passes through unavailable is not missed) clear that tag, but only when the previous state was on for at least 5 minutes, so ordinary short openings send nothing to the phone. |
 | Laundry Wrinkle Care | Keeps forgotten laundry fresh in the GE Ultrafast Combo washer/dryer. Turns on Wrinkle Care (switch.ge_ultrafast_combo_anti_wrinkle) shortly after every load starts, then sends an almost finished push to the Pixel with Turn On and Turn Off buttons. If the push is ignored, Wrinkle Care stays on and the washer tumbles the clothes without heat for up to 8 hours. Resuming a paused load does not turn it back on, so a manual Turn Off sticks. Created 2026-12-24. The finished push is sent by Laundry Finish Time Notification, and its Turn Off button is handled here. Turning Wrinkle Care off while it is tumbling stops the washer and unlocks the door within about 3 seconds. |
-| LCM: Calendar PIN Setter - Slot 4 | Extracts a 4-digit PIN from calendar event description and sets it on Slot 4. Clears PIN when event ends. |
 | LibreLink - Sensor Expiration Notification | Sends mobile notifications and TTS announcements at 24 hours, 1 hour, and at the moment of Libre 3 sensor expiration. TTS is directed to the Bedroom Speaker Group.
 
 NOTIFY WRAPPER 2026-09-22: every direct notify.mobile_app_* call was replaced by script.notify_alert (or script.notify_clear for clear_notification) with the same message, title, tag, channel, importance, priority, ttl, actions, sticky, persistent, color, image, url and icon values, and target set to watch or bill where the call went to those devices. Delivery behavior is unchanged; channel and importance policy now lives in the shared scripts. |
