@@ -1,0 +1,47 @@
+- id: '1798866031916'
+  alias: Heat Strip Alert
+  description: 'Warns Scott on his Pixel when the air handler''s electric heat strips
+    run longer than a normal defrost. The strips pull about 9,400 W, versus about
+    280 W for the blower alone, so air handler power above 4,000 W for 10 minutes
+    means the strips are running. Sends one notice at 10 minutes and updates the same
+    notice at 30 minutes. The message says whether the heat pump is running too, since
+    strips with an idle heat pump point to Em Heat or a heat pump that did not start.
+    Power comes from the Emporia one minute averages: Air Handler (sensor.funk_house_main_panel_4_1min)
+    and Heat Pump (sensor.range_oven_1min, an old entity name). Notification only,
+    it never changes the thermostat. Built 2027-01-01 after the strips ran alone for
+    about an hour on 2026-12-31.'
+  triggers:
+  - above: 4000
+    entity_id: sensor.funk_house_main_panel_4_1min
+    for:
+      minutes: 10
+    id: strips_10
+    trigger: numeric_state
+  - above: 4000
+    entity_id: sensor.funk_house_main_panel_4_1min
+    for:
+      minutes: 30
+    id: strips_30
+    trigger: numeric_state
+  conditions: []
+  actions:
+  - action: notify.mobile_app_pixel_9
+    alias: Send or update the quiet heat strip notice
+    data:
+      data:
+        channel: Quiet Notices
+        importance: low
+        tag: heat_strip_alert
+      message: '{% set hp = states(''sensor.range_oven_1min'') | float(-1) %}{% set
+        ah = states(''sensor.funk_house_main_panel_4_1min'') | float(0) %}Air handler
+        is at {{ ah | round(0) | int }} W. {% if hp < 0 %}Heat pump reading is unavailable.{%
+        elif hp < 200 %}The heat pump is NOT running. Check the wall thermostat for
+        Em Heat.{% else %}The heat pump is also running at {{ hp | round(0) | int
+        }} W.{% endif %} Heat is set to {{ state_attr(''climate.indoor_thermostat'',
+        ''target_temp_low'') or state_attr(''climate.indoor_thermostat'', ''temperature'')
+        }}, room is {{ state_attr(''climate.indoor_thermostat'', ''current_temperature'')
+        }}.'
+      title: Heat strips running {{ '30' if trigger.id == 'strips_30' else '10' }}+
+        minutes
+  max: 2
+  mode: queued

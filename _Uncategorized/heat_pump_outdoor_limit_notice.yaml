@@ -1,0 +1,60 @@
+- id: '1798866463787'
+  alias: Heat Pump Outdoor Limit Notice
+  description: 'Sends Scott a quiet notice on his Pixel when the Carrier CH14NB heat
+    pump runs outside the outdoor range in its manual: cooling below 55 F or heating
+    above 66 F. Checks once the heat pump has drawn more than 500 W for 3 minutes,
+    using the weather station temperature. In Heat/Cool mode the thermostat does not
+    report which one is running, so the direction is inferred: a room above the midpoint
+    of the two setpoints counts as cooling, below it as heating. At most one notice
+    every 2 hours. Notification only, it never changes the thermostat. Power is sensor.range_oven_1min,
+    an old entity name that is really the Heat Pump circuit. Built 2027-01-01.'
+  triggers:
+  - above: 500
+    entity_id: sensor.range_oven_1min
+    for:
+      minutes: 3
+    id: heat_pump_running
+    trigger: numeric_state
+  conditions:
+  - condition: or
+    conditions:
+    - condition: and
+      conditions:
+      - below: 55
+        condition: numeric_state
+        entity_id: sensor.weather_station_temperature
+      - condition: template
+        value_template: '{{ direction == ''cool'' }}'
+    - condition: and
+      conditions:
+      - above: 66
+        condition: numeric_state
+        entity_id: sensor.weather_station_temperature
+      - condition: template
+        value_template: '{{ direction == ''heat'' }}'
+  - condition: template
+    value_template: '{{ this.attributes.last_triggered is none or (now() - this.attributes.last_triggered).total_seconds()
+      > 7200 }}'
+  actions:
+  - action: notify.mobile_app_pixel_9
+    alias: Send the quiet outdoor limit notice
+    data:
+      data:
+        channel: Quiet Notices
+        importance: low
+        tag: heat_pump_outdoor_limit
+      message: It is {{ states('sensor.weather_station_temperature') | float(0) |
+        round(0) | int }} outside. The heat pump manual says {{ 'not to cool below
+        55' if direction == 'cool' else 'not to heat above 66' }}. Room is {{ state_attr('climate.indoor_thermostat',
+        'current_temperature') }}. Consider turning the indoor thermostat off for
+        now.
+      title: '{{ ''AC running while it is cold outside'' if direction == ''cool''
+        else ''Heat running while it is warm outside'' }}'
+  mode: single
+  variables:
+    direction: '{% set t = ''climate.indoor_thermostat'' %}{% set m = states(t) %}{%
+      set lo = state_attr(t, ''target_temp_low'') %}{% set hi = state_attr(t, ''target_temp_high'')
+      %}{% set room = state_attr(t, ''current_temperature'') %}{% if m in [''heat'',
+      ''cool''] %}{{ m }}{% elif m == ''heat_cool'' and lo is not none and hi is not
+      none and room is not none %}{{ ''cool'' if room > (lo + hi) / 2 else ''heat''
+      }}{% else %}unknown{% endif %}'

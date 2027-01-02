@@ -1,0 +1,101 @@
+- id: '1798866786311'
+  alias: Heating Safety Alert
+  description: 'Backstop for running the heat pump with the electric heat strips turned
+    off at the X8S thermostat (Backup Heat Stages 0). Three alerts to Scott''s Pixel.
+    1) not_starting: the room is 2 or more degrees below the heat setting and the
+    heat pump has drawn under 200 W for 10 minutes (audible; the soft starter delay
+    is only 3 to 5 minutes). 2) falling_behind: the room has stayed 3 or more degrees
+    below the heat setting for 1 hour (audible). 3) cold_forecast: at 5:30 PM, if
+    the next 24 hours are forecast at 33 F or lower, a quiet reminder to turn the
+    strips back on. Home Assistant cannot read the strip setting, so the reminder
+    comes either way. Only active in Heat or Heat/Cool mode, except the forecast check.
+    Notification only, it never changes the thermostat. Heat pump power is sensor.range_oven_1min,
+    an old entity name. Built 2027-01-01.'
+  triggers:
+  - for:
+      minutes: 10
+    id: not_starting
+    trigger: template
+    value_template: '{% set t = ''climate.indoor_thermostat'' %}{% set sp = state_attr(t,
+      ''target_temp_low'') if is_state(t, ''heat_cool'') else state_attr(t, ''temperature'')
+      if is_state(t, ''heat'') else none %}{% set room = state_attr(t, ''current_temperature'')
+      %}{{ sp is not none and room is not none and sp - room >= 2 and states(''sensor.range_oven_1min'')
+      | float(9999) < 200 }}'
+  - for:
+      hours: 1
+    id: falling_behind
+    trigger: template
+    value_template: '{% set t = ''climate.indoor_thermostat'' %}{% set sp = state_attr(t,
+      ''target_temp_low'') if is_state(t, ''heat_cool'') else state_attr(t, ''temperature'')
+      if is_state(t, ''heat'') else none %}{% set room = state_attr(t, ''current_temperature'')
+      %}{{ sp is not none and room is not none and sp - room >= 3 }}'
+  - at: '17:30:00'
+    id: cold_forecast
+    trigger: time
+  conditions: []
+  actions:
+  - choose:
+    - alias: Heat pump did not start
+      conditions:
+      - condition: trigger
+        id: not_starting
+      sequence:
+      - action: notify.mobile_app_pixel_9
+        data:
+          data:
+            channel: Heating Problems
+            importance: high
+            tag: heating_not_starting
+          message: Heat is set to {{ state_attr('climate.indoor_thermostat', 'target_temp_low')
+            or state_attr('climate.indoor_thermostat', 'temperature') }}, room is
+            {{ state_attr('climate.indoor_thermostat', 'current_temperature') }},
+            and the heat pump has been off for 10 minutes. {{ 'The heat strips are
+            running instead.' if states('sensor.funk_house_main_panel_4_1min') | float(0)
+            > 4000 else 'The heat strips are off too.' }} It is {{ states('sensor.weather_station_temperature')
+            | float(0) | round(0) | int }} outside. Save this time for the HVAC technician.
+          title: Heat pump did not start
+    - alias: House is falling behind
+      conditions:
+      - condition: trigger
+        id: falling_behind
+      sequence:
+      - action: notify.mobile_app_pixel_9
+        data:
+          data:
+            channel: Heating Problems
+            importance: high
+            tag: heating_falling_behind
+          message: Heat is set to {{ state_attr('climate.indoor_thermostat', 'target_temp_low')
+            or state_attr('climate.indoor_thermostat', 'temperature') }} but the room
+            has been 3 or more degrees below that for an hour. Room is {{ state_attr('climate.indoor_thermostat',
+            'current_temperature') }}, outside is {{ states('sensor.weather_station_temperature')
+            | float(0) | round(0) | int }}. If the strips are off, set Backup Heat
+            Stages back to 1 at the wall thermostat.
+          title: House is not keeping up with the heat setting
+    - alias: Check tonight's forecast
+      conditions:
+      - condition: trigger
+        id: cold_forecast
+      sequence:
+      - action: weather.get_forecasts
+        data:
+          type: hourly
+        response_variable: fc
+        target:
+          entity_id: weather.scott_s_home
+      - variables:
+          low: '{{ fc[''weather.scott_s_home''].forecast | map(attribute=''temperature'')
+            | min | round(0) | int }}'
+      - condition: template
+        value_template: '{{ low | int(99) <= 33 }}'
+      - action: notify.mobile_app_pixel_9
+        data:
+          data:
+            channel: Quiet Notices
+            importance: low
+            tag: heating_cold_forecast
+          message: The forecast low is {{ low }}. If the heat strips are off, set
+            Backup Heat Stages back to 1 at the wall thermostat before bed.
+          title: 'Cold night ahead: {{ low }}'
+  max: 3
+  mode: parallel

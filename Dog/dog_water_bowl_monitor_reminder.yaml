@@ -1,7 +1,22 @@
 - id: '1726420403753'
   alias: Dog Water Bowl Monitor & Reminder
   description: 'Monitors dog water bowl level, sends alerts when empty, and notifies
-    when refilled. Active daily between 7 AM and 10 PM.
+    when refilled. Alerts and announcements are sent only between 7 AM and 10 PM.
+
+
+    REFILL RESET FIXED 2027-01-01: the whole automation used to be limited to 7 AM
+    to 10 PM and ran in single mode with a 15 minute delay after the empty alert.
+    A refill during that delay or overnight was ignored, input_boolean.dog_bowl_notification
+    stayed on, and the next empty alert was skipped. The delay is gone, mode is parallel,
+    and the time limit now applies only to the alerts, so a refill resets the flag
+    at any hour. The bowl must read full for 30 seconds to count as refilled, so water
+    sloshing at the probe does not cause repeat alerts. The refilled message is sent
+    only if an empty alert was sent first.
+
+
+    MORNING CHECK ADDED 2027-01-01: at 7:15 AM the empty alert is sent if the bowl
+    is empty and no alert has gone out yet, because a bowl that runs dry between 10
+    PM and 7 AM sends nothing at the time.
 
 
     NOTIFY WRAPPER 2026-09-22: every direct notify.mobile_app_* call was replaced
@@ -19,26 +34,36 @@
     entity_id: binary_sensor.dog_bowl_water_level
     to: 'on'
     id: Full
-  conditions:
-  - condition: time
-    after: 07:00:00
-    before: '22:00:00'
-    weekday:
-    - mon
-    - tue
-    - wed
-    - thu
-    - fri
-    - sat
-    - sun
+    for:
+      seconds: 30
+  - trigger: time
+    at: 07:15:00
+    id: Morning
+  conditions: []
   actions:
   - choose:
     - conditions:
       - condition: trigger
-        id: Empty
+        id:
+        - Empty
+        - Morning
+      - condition: state
+        entity_id: binary_sensor.dog_bowl_water_level
+        state: 'off'
       - condition: state
         entity_id: input_boolean.dog_bowl_notification
         state: 'off'
+      - condition: time
+        after: 07:00:00
+        before: '22:00:00'
+        weekday:
+        - mon
+        - tue
+        - wed
+        - thu
+        - fri
+        - sat
+        - sun
       sequence:
       - target:
           entity_id: input_boolean.dog_bowl_notification
@@ -56,15 +81,21 @@
           title: The dog's water bowl is empty. Please refill as soon as possible.
           thumbnail: https://brands.home-assistant.io/_/tts/logo.png
         action: media_player.play_media
-      - delay:
-          minutes: 15
+      alias: Bowl is empty, alert once between 7 AM and 10 PM
     - conditions:
       - condition: trigger
         id: Full
+      - condition: state
+        entity_id: input_boolean.dog_bowl_notification
+        state: 'on'
       sequence:
       - target:
           entity_id: input_boolean.dog_bowl_notification
         action: input_boolean.turn_off
+      - alias: Announce the refill only between 7 AM and 10 PM
+        condition: time
+        after: 07:00:00
+        before: '22:00:00'
       - data:
           message: Dog's water bowl has been refilled.
           title: Dog's Water Bowl Alert!
@@ -78,4 +109,6 @@
           title: The dog's water bowl has been refilled.
           thumbnail: https://brands.home-assistant.io/_/tts/logo.png
         action: media_player.play_media
-  mode: single
+      alias: Bowl was refilled after an alert, reset the reminder at any hour
+  mode: parallel
+  max: 10

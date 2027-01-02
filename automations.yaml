@@ -625,7 +625,22 @@
 - id: '1726420403753'
   alias: Dog Water Bowl Monitor & Reminder
   description: 'Monitors dog water bowl level, sends alerts when empty, and notifies
-    when refilled. Active daily between 7 AM and 10 PM.
+    when refilled. Alerts and announcements are sent only between 7 AM and 10 PM.
+
+
+    REFILL RESET FIXED 2027-01-01: the whole automation used to be limited to 7 AM
+    to 10 PM and ran in single mode with a 15 minute delay after the empty alert.
+    A refill during that delay or overnight was ignored, input_boolean.dog_bowl_notification
+    stayed on, and the next empty alert was skipped. The delay is gone, mode is parallel,
+    and the time limit now applies only to the alerts, so a refill resets the flag
+    at any hour. The bowl must read full for 30 seconds to count as refilled, so water
+    sloshing at the probe does not cause repeat alerts. The refilled message is sent
+    only if an empty alert was sent first.
+
+
+    MORNING CHECK ADDED 2027-01-01: at 7:15 AM the empty alert is sent if the bowl
+    is empty and no alert has gone out yet, because a bowl that runs dry between 10
+    PM and 7 AM sends nothing at the time.
 
 
     NOTIFY WRAPPER 2026-09-22: every direct notify.mobile_app_* call was replaced
@@ -643,26 +658,36 @@
     entity_id: binary_sensor.dog_bowl_water_level
     to: 'on'
     id: Full
-  conditions:
-  - condition: time
-    after: 07:00:00
-    before: '22:00:00'
-    weekday:
-    - mon
-    - tue
-    - wed
-    - thu
-    - fri
-    - sat
-    - sun
+    for:
+      seconds: 30
+  - trigger: time
+    at: 07:15:00
+    id: Morning
+  conditions: []
   actions:
   - choose:
     - conditions:
       - condition: trigger
-        id: Empty
+        id:
+        - Empty
+        - Morning
+      - condition: state
+        entity_id: binary_sensor.dog_bowl_water_level
+        state: 'off'
       - condition: state
         entity_id: input_boolean.dog_bowl_notification
         state: 'off'
+      - condition: time
+        after: 07:00:00
+        before: '22:00:00'
+        weekday:
+        - mon
+        - tue
+        - wed
+        - thu
+        - fri
+        - sat
+        - sun
       sequence:
       - target:
           entity_id: input_boolean.dog_bowl_notification
@@ -680,15 +705,21 @@
           title: The dog's water bowl is empty. Please refill as soon as possible.
           thumbnail: https://brands.home-assistant.io/_/tts/logo.png
         action: media_player.play_media
-      - delay:
-          minutes: 15
+      alias: Bowl is empty, alert once between 7 AM and 10 PM
     - conditions:
       - condition: trigger
         id: Full
+      - condition: state
+        entity_id: input_boolean.dog_bowl_notification
+        state: 'on'
       sequence:
       - target:
           entity_id: input_boolean.dog_bowl_notification
         action: input_boolean.turn_off
+      - alias: Announce the refill only between 7 AM and 10 PM
+        condition: time
+        after: 07:00:00
+        before: '22:00:00'
       - data:
           message: Dog's water bowl has been refilled.
           title: Dog's Water Bowl Alert!
@@ -702,7 +733,9 @@
           title: The dog's water bowl has been refilled.
           thumbnail: https://brands.home-assistant.io/_/tts/logo.png
         action: media_player.play_media
-  mode: single
+      alias: Bowl was refilled after an alert, reset the reminder at any hour
+  mode: parallel
+  max: 10
 - id: '1726433710777'
   alias: 'Rear Gate: Open Notification'
   description: 'Contact sensor to monitor whether rear yard gate is open or closed.
@@ -15684,7 +15717,9 @@
     thermostat itself (no HA context, meaning the wall unit). A mode change sends
     one notice that includes the new setpoint, since the X8S keeps separate heat and
     cool setpoints. Changes to or from unavailable or unknown are ignored. Built 2026-12-18
-    after setpoints kept shifting unexpectedly.'
+    after setpoints kept shifting unexpectedly. Updated 2027-01-01: also covers Auto
+    (Heat/Cool) mode, where the heat and cool settings are separate attributes. Those
+    wait 10 seconds so several taps give one notice.'
   triggers:
   - entity_id: climate.indoor_thermostat
     id: mode
@@ -15699,6 +15734,18 @@
     entity_id: climate.indoor_thermostat
     id: setpoint
     trigger: state
+  - trigger: state
+    entity_id: climate.indoor_thermostat
+    attribute: target_temp_low
+    for:
+      seconds: 10
+    id: auto_range
+  - trigger: state
+    entity_id: climate.indoor_thermostat
+    attribute: target_temp_high
+    for:
+      seconds: 10
+    id: auto_range
   conditions: []
   actions:
   - choose:
@@ -15731,9 +15778,30 @@
           message: '{{ trigger.from_state.attributes.temperature }}° to {{ setpoint
             }}° ({{ trigger.to_state.state | title }}). Changed by {{ who }}.'
           title: Thermostat setpoint changed
+    - alias: Auto mode heat or cool setting changed
+      conditions:
+      - condition: trigger
+        id: auto_range
+      - '{{ trigger.from_state is not none and trigger.to_state is not none and trigger.from_state.state
+        == ''heat_cool'' and trigger.to_state.state == ''heat_cool'' and trigger.to_state.attributes.get(''target_temp_low'')
+        is not none and trigger.to_state.attributes.get(''target_temp_high'') is not
+        none }}'
+      sequence:
+      - action: notify.mobile_app_pixel_9
+        data:
+          title: Thermostat Auto range changed
+          message: Now heat {{ trigger.to_state.attributes.target_temp_low }}°, cool
+            {{ trigger.to_state.attributes.target_temp_high }}°. Changed by {{ who
+            }}.
+          data:
+            channel: Quiet Notices
+            importance: low
+            tag: thermostat_auto_range
   mode: parallel
   variables:
-    setpoint: '{{ trigger.to_state.attributes.temperature }}'
+    setpoint: '{% set a = trigger.to_state.attributes %}{% if trigger.to_state.state
+      == ''heat_cool'' %}{{ a.get(''target_temp_low'') }} to {{ a.get(''target_temp_high'')
+      }}{% else %}{{ a.get(''temperature'') }}{% endif %}'
     who: '{% set uid = trigger.to_state.context.user_id %}{% set names = states.person
       | selectattr(''attributes.user_id'', ''defined'') | selectattr(''attributes.user_id'',
       ''eq'', uid) | map(attribute=''name'') | list %}{% if uid and names %}{{ names[0]
@@ -16151,4 +16219,212 @@
       data:
         tag: camera_offline
   max: 30
+  mode: parallel
+- id: '1798866031916'
+  alias: Heat Strip Alert
+  description: 'Warns Scott on his Pixel when the air handler''s electric heat strips
+    run longer than a normal defrost. The strips pull about 9,400 W, versus about
+    280 W for the blower alone, so air handler power above 4,000 W for 10 minutes
+    means the strips are running. Sends one notice at 10 minutes and updates the same
+    notice at 30 minutes. The message says whether the heat pump is running too, since
+    strips with an idle heat pump point to Em Heat or a heat pump that did not start.
+    Power comes from the Emporia one minute averages: Air Handler (sensor.funk_house_main_panel_4_1min)
+    and Heat Pump (sensor.range_oven_1min, an old entity name). Notification only,
+    it never changes the thermostat. Built 2027-01-01 after the strips ran alone for
+    about an hour on 2026-12-31.'
+  triggers:
+  - above: 4000
+    entity_id: sensor.funk_house_main_panel_4_1min
+    for:
+      minutes: 10
+    id: strips_10
+    trigger: numeric_state
+  - above: 4000
+    entity_id: sensor.funk_house_main_panel_4_1min
+    for:
+      minutes: 30
+    id: strips_30
+    trigger: numeric_state
+  conditions: []
+  actions:
+  - action: notify.mobile_app_pixel_9
+    alias: Send or update the quiet heat strip notice
+    data:
+      data:
+        channel: Quiet Notices
+        importance: low
+        tag: heat_strip_alert
+      message: '{% set hp = states(''sensor.range_oven_1min'') | float(-1) %}{% set
+        ah = states(''sensor.funk_house_main_panel_4_1min'') | float(0) %}Air handler
+        is at {{ ah | round(0) | int }} W. {% if hp < 0 %}Heat pump reading is unavailable.{%
+        elif hp < 200 %}The heat pump is NOT running. Check the wall thermostat for
+        Em Heat.{% else %}The heat pump is also running at {{ hp | round(0) | int
+        }} W.{% endif %} Heat is set to {{ state_attr(''climate.indoor_thermostat'',
+        ''target_temp_low'') or state_attr(''climate.indoor_thermostat'', ''temperature'')
+        }}, room is {{ state_attr(''climate.indoor_thermostat'', ''current_temperature'')
+        }}.'
+      title: Heat strips running {{ '30' if trigger.id == 'strips_30' else '10' }}+
+        minutes
+  max: 2
+  mode: queued
+- id: '1798866463787'
+  alias: Heat Pump Outdoor Limit Notice
+  description: 'Sends Scott a quiet notice on his Pixel when the Carrier CH14NB heat
+    pump runs outside the outdoor range in its manual: cooling below 55 F or heating
+    above 66 F. Checks once the heat pump has drawn more than 500 W for 3 minutes,
+    using the weather station temperature. In Heat/Cool mode the thermostat does not
+    report which one is running, so the direction is inferred: a room above the midpoint
+    of the two setpoints counts as cooling, below it as heating. At most one notice
+    every 2 hours. Notification only, it never changes the thermostat. Power is sensor.range_oven_1min,
+    an old entity name that is really the Heat Pump circuit. Built 2027-01-01.'
+  triggers:
+  - above: 500
+    entity_id: sensor.range_oven_1min
+    for:
+      minutes: 3
+    id: heat_pump_running
+    trigger: numeric_state
+  conditions:
+  - condition: or
+    conditions:
+    - condition: and
+      conditions:
+      - below: 55
+        condition: numeric_state
+        entity_id: sensor.weather_station_temperature
+      - condition: template
+        value_template: '{{ direction == ''cool'' }}'
+    - condition: and
+      conditions:
+      - above: 66
+        condition: numeric_state
+        entity_id: sensor.weather_station_temperature
+      - condition: template
+        value_template: '{{ direction == ''heat'' }}'
+  - condition: template
+    value_template: '{{ this.attributes.last_triggered is none or (now() - this.attributes.last_triggered).total_seconds()
+      > 7200 }}'
+  actions:
+  - action: notify.mobile_app_pixel_9
+    alias: Send the quiet outdoor limit notice
+    data:
+      data:
+        channel: Quiet Notices
+        importance: low
+        tag: heat_pump_outdoor_limit
+      message: It is {{ states('sensor.weather_station_temperature') | float(0) |
+        round(0) | int }} outside. The heat pump manual says {{ 'not to cool below
+        55' if direction == 'cool' else 'not to heat above 66' }}. Room is {{ state_attr('climate.indoor_thermostat',
+        'current_temperature') }}. Consider turning the indoor thermostat off for
+        now.
+      title: '{{ ''AC running while it is cold outside'' if direction == ''cool''
+        else ''Heat running while it is warm outside'' }}'
+  mode: single
+  variables:
+    direction: '{% set t = ''climate.indoor_thermostat'' %}{% set m = states(t) %}{%
+      set lo = state_attr(t, ''target_temp_low'') %}{% set hi = state_attr(t, ''target_temp_high'')
+      %}{% set room = state_attr(t, ''current_temperature'') %}{% if m in [''heat'',
+      ''cool''] %}{{ m }}{% elif m == ''heat_cool'' and lo is not none and hi is not
+      none and room is not none %}{{ ''cool'' if room > (lo + hi) / 2 else ''heat''
+      }}{% else %}unknown{% endif %}'
+- id: '1798866786311'
+  alias: Heating Safety Alert
+  description: 'Backstop for running the heat pump with the electric heat strips turned
+    off at the X8S thermostat (Backup Heat Stages 0). Three alerts to Scott''s Pixel.
+    1) not_starting: the room is 2 or more degrees below the heat setting and the
+    heat pump has drawn under 200 W for 10 minutes (audible; the soft starter delay
+    is only 3 to 5 minutes). 2) falling_behind: the room has stayed 3 or more degrees
+    below the heat setting for 1 hour (audible). 3) cold_forecast: at 5:30 PM, if
+    the next 24 hours are forecast at 33 F or lower, a quiet reminder to turn the
+    strips back on. Home Assistant cannot read the strip setting, so the reminder
+    comes either way. Only active in Heat or Heat/Cool mode, except the forecast check.
+    Notification only, it never changes the thermostat. Heat pump power is sensor.range_oven_1min,
+    an old entity name. Built 2027-01-01.'
+  triggers:
+  - for:
+      minutes: 10
+    id: not_starting
+    trigger: template
+    value_template: '{% set t = ''climate.indoor_thermostat'' %}{% set sp = state_attr(t,
+      ''target_temp_low'') if is_state(t, ''heat_cool'') else state_attr(t, ''temperature'')
+      if is_state(t, ''heat'') else none %}{% set room = state_attr(t, ''current_temperature'')
+      %}{{ sp is not none and room is not none and sp - room >= 2 and states(''sensor.range_oven_1min'')
+      | float(9999) < 200 }}'
+  - for:
+      hours: 1
+    id: falling_behind
+    trigger: template
+    value_template: '{% set t = ''climate.indoor_thermostat'' %}{% set sp = state_attr(t,
+      ''target_temp_low'') if is_state(t, ''heat_cool'') else state_attr(t, ''temperature'')
+      if is_state(t, ''heat'') else none %}{% set room = state_attr(t, ''current_temperature'')
+      %}{{ sp is not none and room is not none and sp - room >= 3 }}'
+  - at: '17:30:00'
+    id: cold_forecast
+    trigger: time
+  conditions: []
+  actions:
+  - choose:
+    - alias: Heat pump did not start
+      conditions:
+      - condition: trigger
+        id: not_starting
+      sequence:
+      - action: notify.mobile_app_pixel_9
+        data:
+          data:
+            channel: Heating Problems
+            importance: high
+            tag: heating_not_starting
+          message: Heat is set to {{ state_attr('climate.indoor_thermostat', 'target_temp_low')
+            or state_attr('climate.indoor_thermostat', 'temperature') }}, room is
+            {{ state_attr('climate.indoor_thermostat', 'current_temperature') }},
+            and the heat pump has been off for 10 minutes. {{ 'The heat strips are
+            running instead.' if states('sensor.funk_house_main_panel_4_1min') | float(0)
+            > 4000 else 'The heat strips are off too.' }} It is {{ states('sensor.weather_station_temperature')
+            | float(0) | round(0) | int }} outside. Save this time for the HVAC technician.
+          title: Heat pump did not start
+    - alias: House is falling behind
+      conditions:
+      - condition: trigger
+        id: falling_behind
+      sequence:
+      - action: notify.mobile_app_pixel_9
+        data:
+          data:
+            channel: Heating Problems
+            importance: high
+            tag: heating_falling_behind
+          message: Heat is set to {{ state_attr('climate.indoor_thermostat', 'target_temp_low')
+            or state_attr('climate.indoor_thermostat', 'temperature') }} but the room
+            has been 3 or more degrees below that for an hour. Room is {{ state_attr('climate.indoor_thermostat',
+            'current_temperature') }}, outside is {{ states('sensor.weather_station_temperature')
+            | float(0) | round(0) | int }}. If the strips are off, set Backup Heat
+            Stages back to 1 at the wall thermostat.
+          title: House is not keeping up with the heat setting
+    - alias: Check tonight's forecast
+      conditions:
+      - condition: trigger
+        id: cold_forecast
+      sequence:
+      - action: weather.get_forecasts
+        data:
+          type: hourly
+        response_variable: fc
+        target:
+          entity_id: weather.scott_s_home
+      - variables:
+          low: '{{ fc[''weather.scott_s_home''].forecast | map(attribute=''temperature'')
+            | min | round(0) | int }}'
+      - condition: template
+        value_template: '{{ low | int(99) <= 33 }}'
+      - action: notify.mobile_app_pixel_9
+        data:
+          data:
+            channel: Quiet Notices
+            importance: low
+            tag: heating_cold_forecast
+          message: The forecast low is {{ low }}. If the heat strips are off, set
+            Backup Heat Stages back to 1 at the wall thermostat before bed.
+          title: 'Cold night ahead: {{ low }}'
+  max: 3
   mode: parallel

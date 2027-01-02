@@ -6,7 +6,9 @@
     thermostat itself (no HA context, meaning the wall unit). A mode change sends
     one notice that includes the new setpoint, since the X8S keeps separate heat and
     cool setpoints. Changes to or from unavailable or unknown are ignored. Built 2026-12-18
-    after setpoints kept shifting unexpectedly.'
+    after setpoints kept shifting unexpectedly. Updated 2027-01-01: also covers Auto
+    (Heat/Cool) mode, where the heat and cool settings are separate attributes. Those
+    wait 10 seconds so several taps give one notice.'
   triggers:
   - entity_id: climate.indoor_thermostat
     id: mode
@@ -21,6 +23,18 @@
     entity_id: climate.indoor_thermostat
     id: setpoint
     trigger: state
+  - trigger: state
+    entity_id: climate.indoor_thermostat
+    attribute: target_temp_low
+    for:
+      seconds: 10
+    id: auto_range
+  - trigger: state
+    entity_id: climate.indoor_thermostat
+    attribute: target_temp_high
+    for:
+      seconds: 10
+    id: auto_range
   conditions: []
   actions:
   - choose:
@@ -53,9 +67,30 @@
           message: '{{ trigger.from_state.attributes.temperature }}° to {{ setpoint
             }}° ({{ trigger.to_state.state | title }}). Changed by {{ who }}.'
           title: Thermostat setpoint changed
+    - alias: Auto mode heat or cool setting changed
+      conditions:
+      - condition: trigger
+        id: auto_range
+      - '{{ trigger.from_state is not none and trigger.to_state is not none and trigger.from_state.state
+        == ''heat_cool'' and trigger.to_state.state == ''heat_cool'' and trigger.to_state.attributes.get(''target_temp_low'')
+        is not none and trigger.to_state.attributes.get(''target_temp_high'') is not
+        none }}'
+      sequence:
+      - action: notify.mobile_app_pixel_9
+        data:
+          title: Thermostat Auto range changed
+          message: Now heat {{ trigger.to_state.attributes.target_temp_low }}°, cool
+            {{ trigger.to_state.attributes.target_temp_high }}°. Changed by {{ who
+            }}.
+          data:
+            channel: Quiet Notices
+            importance: low
+            tag: thermostat_auto_range
   mode: parallel
   variables:
-    setpoint: '{{ trigger.to_state.attributes.temperature }}'
+    setpoint: '{% set a = trigger.to_state.attributes %}{% if trigger.to_state.state
+      == ''heat_cool'' %}{{ a.get(''target_temp_low'') }} to {{ a.get(''target_temp_high'')
+      }}{% else %}{{ a.get(''temperature'') }}{% endif %}'
     who: '{% set uid = trigger.to_state.context.user_id %}{% set names = states.person
       | selectattr(''attributes.user_id'', ''defined'') | selectattr(''attributes.user_id'',
       ''eq'', uid) | map(attribute=''name'') | list %}{% if uid and names %}{{ names[0]
